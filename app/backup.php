@@ -163,7 +163,7 @@ function backup_restore(string $zipFile, string $password): array
         $chk = null;
         if ($ok !== 'ok') throw new RuntimeException('Die Datenbank im Backup ist beschädigt.');
         if ($v > SCHEMA_VERSION) throw new RuntimeException('Das Backup stammt aus einer neueren Version der App – bitte zuerst die App aktualisieren.');
-        if ($v < SCHEMA_VERSION) throw new RuntimeException("Das Backup ist zu alt für diese Version (Datenbank-Version $v).");
+        if ($v < SCHEMA_MIN) throw new RuntimeException("Das Backup ist zu alt für diese Version (Datenbank-Version $v).");
         if ($users === 0) throw new RuntimeException('Das Backup enthält kein Benutzerkonto.');
 
         // Bisherigen Stand sichern (nicht bei einer leeren Neuinstallation)

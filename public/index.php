@@ -6,6 +6,7 @@ require __DIR__ . '/../app/layout.php';
 require __DIR__ . '/../app/webauthn.php';
 require __DIR__ . '/../app/oidc.php';
 require __DIR__ . '/../app/periods.php';
+require __DIR__ . '/../app/totp.php';
 
 if (($_GET['a'] ?? '') === 'logo') logo_serve();
 if (($_GET['a'] ?? '') === 'error') { $c = (int)($_GET['c'] ?? 404); error_page(in_array($c, [403, 404, 500], true) ? $c : 404, $c === 500 ? 'error' : 'notfound'); }
@@ -14,7 +15,8 @@ $a = $_REQUEST['a'] ?? '';
 $p = $_GET['p'] ?? 'home';
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 // Upload grösser als post_max_size: PHP verwirft das ganze Formular – verständlich melden statt «Formular abgelaufen»
-if ($isPost && !$_POST && !$_FILES && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+if ($isPost && !$_POST && !$_FILES && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0
+    && str_starts_with(strtolower((string)($_SERVER['CONTENT_TYPE'] ?? '')), 'multipart/form-data')) {
     require_once __DIR__ . '/../app/backup.php';
     flash('Die Datei ist grösser als der Server erlaubt (' . backup_upload_limit() . ').', 'err');
     $q = (string)parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_QUERY);
@@ -112,8 +114,9 @@ if ($a === 'invite') {
         elseif ($_POST['pw'] !== ($_POST['pw2'] ?? '')) $err = 'Passwörter stimmen nicht überein.';
         else {
             db()->prepare('UPDATE users SET pw_hash=?, invite_token=NULL, invite_until=NULL WHERE id=?')->execute([password_hash($_POST['pw'], PASSWORD_DEFAULT), $inv['id']]);
-            login_user((int)$inv['id']);
             app_log('Einladung angenommen', $inv['name']);
+            if (totp_required()) mfa_begin($inv, '?p=account');
+            login_user((int)$inv['id']);
             flash('Willkommen! Tipp: Unter «Einstellungen → Mein Konto» kannst du einen Passkey einrichten.');
             redirect('?p=account');
         }
@@ -138,7 +141,7 @@ if ($a === 'pk_login_finish' && $isPost) {
     check_csrf();
     try {
         $uid = wa_login_finish(json_in());
-        login_user($uid);
+        login_user($uid, true);
         app_log('Anmeldung mit Passkey', current_user()['name'] ?? '');
         json_out(['ok' => true]);
     } catch (Throwable $e) { json_out(['error' => err_msg($e)], 400); }
@@ -153,7 +156,7 @@ if ($a === 'oidc_cb') {
         session_start_safe();
         $next = (string)($_SESSION['oidc']['next'] ?? '');
         $uid = oidc_callback();
-        login_user($uid);
+        login_user($uid, true);
         app_log('Anmeldung über OIDC', current_user()['name'] ?? '');
         redirect('./' . ($next !== '' && !str_contains($next, 'a=') ? '?' . preg_replace('/[^\w=&%.-]/', '', $next) : ''));
     } catch (Throwable $e) {
@@ -161,6 +164,93 @@ if ($a === 'oidc_cb') {
         flash(err_msg($e), 'err');
         redirect('./');
     }
+}
+
+// ================================================================ Zweiter Faktor (Authenticator-App oder Passkey)
+if (in_array($a, ['mfa', 'mfa_pk_options', 'mfa_pk_finish'], true)) {
+    $m = $_SESSION['mfa'] ?? null;
+    $u = null;
+    if ($m && time() - (int)$m['at'] < 600) {
+        $st = db()->prepare('SELECT * FROM users WHERE id=?');
+        $st->execute([(int)$m['uid']]);
+        $u = $st->fetch() ?: null;
+    }
+    // Passkey neu einrichten statt App (nur solange das Konto noch keinen zweiten Faktor hat)
+    if ($a !== 'mfa') {
+        if (!$isPost) json_out(['error' => 'Ungültige Anfrage.'], 405);
+        check_csrf();
+        if (!$u || ($m['mode'] ?? '') !== 'enroll') json_out(['error' => 'Bitte erneut anmelden.'], 403);
+        try {
+            if ($a === 'mfa_pk_options') json_out(wa_register_options($u));
+            wa_register_finish($u, json_in());
+            login_user((int)$u['id'], true);
+            app_log('Passkey bei der Anmeldung eingerichtet', $u['name']);
+            json_out(['ok' => true, 'next' => (string)$m['next']]);
+        } catch (Throwable $e) { json_out(['error' => err_msg($e)], 400); }
+    }
+    if (!$u) { unset($_SESSION['mfa']); flash('Bitte erneut anmelden.', 'err'); redirect('./?stay'); }
+    $mode = $m['mode'] ?? ($m['enroll'] ? 'enroll' : 'code');
+    $err = ''; $codes = null;
+    if ($isPost && $mode !== 'passkey') {
+        check_csrf();
+        $code = (string)($_POST['code'] ?? '');
+        if (login_locked()) $err = 'Zu viele Fehlversuche – bitte in 15 Minuten erneut versuchen.';
+        elseif ($mode === 'enroll') {
+            $step = totp_verify($m['enroll'], $code);
+            if ($step === false) { login_failed(); $err = 'Code stimmt nicht. Uhrzeit des Handys prüfen und den aktuellen Code eingeben.'; }
+            else {
+                [$codes, $hashes] = totp_recovery_new();
+                db()->prepare('UPDATE users SET totp_secret=?, totp_last=?, totp_recovery=? WHERE id=?')->execute([$m['enroll'], $step, json_encode($hashes), $u['id']]);
+                login_ok();
+                login_user((int)$u['id'], true);
+                app_log('Zwei-Faktor-Anmeldung eingerichtet', $u['name']);
+            }
+        } elseif (totp_check_user($u, $code)) {
+            login_ok();
+            login_user((int)$u['id'], true);
+            app_log('Anmeldung mit Passwort und Code', $u['name']);
+            redirect('./' . $m['next']);
+        } else {
+            login_failed();
+            app_log('Falscher Zwei-Faktor-Code (' . $u['name'] . ', IP ' . ($_SERVER['REMOTE_ADDR'] ?? '?') . ')', 'System');
+            $err = 'Code stimmt nicht.';
+            usleep(600000);
+        }
+    }
+    auth_page('Zwei-Faktor-Anmeldung', function () use ($m, $u, $err, $codes, $mode) {
+        if ($codes !== null) { ?>
+            <h1>Eingerichtet</h1><p class="sub">Bewahre diese Wiederherstellungscodes sicher auf. Jeder funktioniert einmal, falls du dein Handy nicht zur Hand hast.</p>
+            <div class="recovery-codes"><?php foreach ($codes as $c): ?><code><?= h($c) ?></code><?php endforeach; ?></div>
+            <a class="btn pri block lg" href="./<?= h((string)$m['next']) ?>">Weiter</a>
+        <?php return; }
+        if ($mode === 'passkey'): ?>
+            <h1>Mit Passkey anmelden</h1><p class="sub">Für dein Konto ist ein Passkey eingerichtet. Das Passwort allein genügt nicht – bitte melde dich mit dem Passkey an.</p>
+            <button type="button" class="btn pri block lg" data-pk-login data-next="<?= h(ltrim((string)$m['next'], '?')) ?>"><?= icon('key') ?> Mit Passkey anmelden</button>
+            <div id="pkmsg" class="pk-msg" hidden></div>
+            <p class="small mut" style="margin-top:14px">Kein Zugriff auf den Passkey? Ein anderer Admin kann deinen zweiten Faktor unter Einstellungen → Admins zurücksetzen.</p>
+        <?php elseif ($mode === 'enroll'): ?>
+            <h1>Zweiten Faktor einrichten</h1><p class="sub">Für Admins ist ein zweiter Faktor Pflicht. Wähle einen Passkey (Fingerabdruck, Face ID, Windows Hello) oder eine Authenticator-App.</p>
+            <div data-pk-only>
+              <button type="button" class="btn pri block lg" data-pk-register="mfa_pk"><?= icon('key') ?> Passkey einrichten</button>
+              <div id="pkmsg" class="pk-msg" hidden></div>
+              <div class="or">oder mit Authenticator-App</div>
+            </div>
+            <p class="small">Code mit der App scannen (z. B. Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden) und den angezeigten Code eingeben.</p>
+            <div class="mfa-qr" data-qr="<?= h(totp_uri($m['enroll'], (string)$u['email'])) ?>" data-size="170"></div>
+            <p class="small mut" style="text-align:center">Manuell: <code class="mfa-secret"><?= h(trim(chunk_split($m['enroll'], 4, ' '))) ?></code></p>
+        <?php else: ?>
+            <h1>Code eingeben</h1><p class="sub">Den 6-stelligen Code aus deiner Authenticator-App – oder einen Wiederherstellungscode.</p>
+        <?php endif; ?>
+        <?php if ($err): ?><div class="flash err"><?= icon('alert') ?><span><?= h($err) ?></span></div><?php endif; ?>
+        <?php if ($mode !== 'passkey'): ?>
+        <form method="post"><?= hidden(['a' => 'mfa']) ?>
+          <div class="field"><label>Code</label><input name="code" inputmode="numeric" autocomplete="one-time-code" required <?= $mode === 'code' ? 'autofocus' : '' ?> maxlength="12" class="mfa-code"></div>
+          <button class="btn <?= $mode === 'code' ? 'pri' : '' ?> block lg">Bestätigen</button>
+        </form>
+        <?php endif; ?>
+        <p class="small" style="text-align:center;margin-top:14px"><a href="./?stay">Abbrechen</a></p>
+        <?php if ($mode === 'enroll'): ?><script src="assets/qrcode.min.js?v=1"></script><?php endif;
+    });
 }
 
 // ================================================================ Login / Logout
@@ -185,9 +275,11 @@ if (!current_user()) {
             if ($u && $u['pw_hash'] && password_verify((string)$_POST['pw'], $u['pw_hash'])) {
                 login_ok();
                 if (password_needs_rehash($u['pw_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE users SET pw_hash=? WHERE id=?')->execute([password_hash((string)$_POST['pw'], PASSWORD_DEFAULT), $u['id']]);
+                $nx = !empty($_POST['next']) ? '?' . preg_replace('/[^\w=&%.-]/', '', $_POST['next']) : '';
+                if (!empty($u['totp_secret']) || totp_required()) mfa_begin($u, $nx);
                 login_user((int)$u['id']);
                 app_log('Anmeldung mit Passwort', $u['name']);
-                redirect('./' . (!empty($_POST['next']) ? '?' . preg_replace('/[^\w=&%.-]/', '', $_POST['next']) : ''));
+                redirect('./' . $nx);
             }
             login_failed();
             app_log('Fehlgeschlagene Anmeldung (' . mb_substr(trim((string)($_POST['email'] ?? '')), 0, 80) . ', IP ' . ($_SERVER['REMOTE_ADDR'] ?? '?') . ')', 'System');
@@ -230,6 +322,8 @@ if (!current_user()) {
     <?php });
 }
 $ME = current_user();
+// Zwei-Faktor-Pflicht: Sitzungen ohne zweiten Faktor (z. B. von vor dem Einschalten) müssen ihn nachholen
+if (totp_required() && empty($_SESSION['strong'])) mfa_begin($ME, '');
 
 // ================================================================ Passkey registrieren (JSON)
 if ($a === 'pk_reg_options' && $isPost) { check_csrf(); json_out(wa_register_options($ME)); }
@@ -767,6 +861,15 @@ if ($isPost && $a !== '') {
                 app_log('Link zur Erfassungsseite von ' . emp_first($le) . " an $to gemailt");
                 flash('Link zur Erfassungsseite an ' . $to . ' gesendet.');
                 redirect('?p=person&id=' . $le['id'] . '#qrsec');
+            case 'emp_link_until':
+                $until = trim((string)($_POST['until'] ?? ''));
+                if ($until !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) || !strtotime($until))) throw new RuntimeException('Ungültiges Datum.');
+                $id = (int)$_POST['id'];
+                if (!($le = employee($id))) throw new RuntimeException('Person nicht gefunden.');
+                db()->prepare('UPDATE employees SET token_until=? WHERE id=?')->execute([$until !== '' ? $until : null, $id]);
+                app_log('Erfassungslink ' . emp_first($le) . ': ' . ($until !== '' ? 'gültig bis ' . fmt_date($until) : 'unbegrenzt'));
+                flash($until !== '' ? 'Der Link gilt bis ' . fmt_date($until) . '.' : 'Der Link gilt unbegrenzt.');
+                redirect('?p=person&id=' . $id . '#qrsec');
             case 'emp_token':
                 db()->prepare('UPDATE employees SET token=? WHERE id=?')->execute([bin2hex(random_bytes(12)), (int)$_POST['id']]);
                 flash('Neuer Link erstellt – der alte QR-Code funktioniert nicht mehr. Bitte neue Karte drucken.');
@@ -918,12 +1021,55 @@ if ($isPost && $a !== '') {
                 $_SESSION = []; session_destroy(); session_start_safe();
                 flash('Backup eingespielt. Bitte mit den Zugangsdaten aus dem Backup anmelden.');
                 redirect('./');
+            case 'totp_start':
+                $_SESSION['totp_pending'] = totp_new_secret();
+                redirect('?p=account#mfa');
+            case 'totp_cancel':
+                unset($_SESSION['totp_pending']);
+                redirect('?p=account#mfa');
+            case 'totp_confirm':
+                $sec = (string)($_SESSION['totp_pending'] ?? '');
+                $step = $sec !== '' ? totp_verify($sec, (string)($_POST['code'] ?? '')) : false;
+                if ($step === false) throw new RuntimeException('Code stimmt nicht. Uhrzeit des Handys prüfen und den aktuellen Code eingeben.');
+                [$codes, $hashes] = totp_recovery_new();
+                db()->prepare('UPDATE users SET totp_secret=?, totp_last=?, totp_recovery=? WHERE id=?')->execute([$sec, $step, json_encode($hashes), $ME['id']]);
+                unset($_SESSION['totp_pending']);
+                $_SESSION['totp_codes'] = $codes;
+                $_SESSION['strong'] = true;
+                app_log('Zwei-Faktor-Anmeldung eingerichtet');
+                flash('Zwei-Faktor-Anmeldung eingerichtet.');
+                redirect('?p=account#mfa');
+            case 'totp_codes':
+                if (!totp_check_user($ME, (string)($_POST['code'] ?? ''))) throw new RuntimeException('Code stimmt nicht.');
+                if (!empty($_POST['remove'])) {
+                    if (totp_required() && !user_passkeys((int)$ME['id'])) throw new RuntimeException('Ein zweiter Faktor ist für Admins Pflicht – zuerst einen Passkey einrichten.');
+                    db()->prepare('UPDATE users SET totp_secret=NULL, totp_last=0, totp_recovery=NULL WHERE id=?')->execute([$ME['id']]);
+                    app_log('Zwei-Faktor-Anmeldung entfernt');
+                    flash('Zwei-Faktor-Anmeldung entfernt.');
+                    redirect('?p=account#mfa');
+                }
+                [$codes, $hashes] = totp_recovery_new();
+                db()->prepare('UPDATE users SET totp_recovery=? WHERE id=?')->execute([json_encode($hashes), $ME['id']]);
+                $_SESSION['totp_codes'] = $codes;
+                app_log('Neue Wiederherstellungscodes erstellt');
+                redirect('?p=account#mfa');
+            case 'totp_reset':
+                $id = (int)($_POST['id'] ?? 0);
+                if ($id === (int)$ME['id']) throw new RuntimeException('Die eigene Zwei-Faktor-Anmeldung änderst du unter «Mein Konto».');
+                $st = db()->prepare('SELECT name FROM users WHERE id=?'); $st->execute([$id]);
+                $nm = (string)$st->fetchColumn();
+                db()->prepare('UPDATE users SET totp_secret=NULL, totp_last=0, totp_recovery=NULL WHERE id=?')->execute([$id]);
+                db()->prepare('DELETE FROM passkeys WHERE user_id=?')->execute([$id]);
+                app_log('Zweiter Faktor zurückgesetzt (App und Passkeys): ' . $nm);
+                flash('Zweiter Faktor von ' . $nm . ' zurückgesetzt.');
+                redirect('?p=settings&tab=admins');
             case 'oidc_unlink':
                 db()->prepare('UPDATE users SET oidc_sub=NULL WHERE id=?')->execute([$ME['id']]);
                 app_log('Verknüpfung mit dem Anmeldedienst gelöst');
                 flash('Verknüpfung gelöst.');
                 redirect('?p=account');
             case 'pk_del':
+                if (totp_required() && !$ME['totp_secret'] && user_passkeys((int)$ME['id']) <= 1) throw new RuntimeException('Das ist dein einziger zweiter Faktor – zuerst einen weiteren Passkey oder eine Authenticator-App einrichten.');
                 db()->prepare('DELETE FROM passkeys WHERE id=? AND user_id=?')->execute([(int)$_POST['id'], $ME['id']]);
                 app_log('Passkey entfernt');
                 flash('Passkey entfernt.');

@@ -96,6 +96,12 @@ $ptabs = $e ? ['stamm' => ['Stammdaten', 'users'], 'lohn' => ['Lohn & Zeiten', '
       <button type="button" class="btn" data-open="dlg-linkmail"><?= icon('mail') ?> Per E-Mail senden</button>
     </div>
     <p class="small" style="margin-top:14px"><code><?= h(emp_url($e, $lang)) ?></code></p>
+    <?php $tu = $e['token_until']; $expired = $tu !== '' && $tu < date('Y-m-d'); ?>
+    <form method="post" class="link-until"><?= hidden(['a' => 'emp_link_until', 'id' => $e['id']]) ?>
+      <div class="field"><label>Link gültig bis <?= $expired ? '<span class="chip err">abgelaufen</span>' : ($tu !== '' ? '<span class="chip warn">bis ' . fmt_date($tu) . '</span>' : '<span class="chip">unbegrenzt</span>') ?></label>
+        <div class="row"><div style="flex:0 1 240px"><input type="date" name="until" value="<?= h($tu) ?>" min="<?= date('Y-m-d') ?>"></div><div style="flex:0 0 auto"><button class="btn"><?= icon('check') ?> Speichern</button></div></div>
+        <div class="hint">Leer = unbegrenzt. Danach zeigt der Link eine Fehlerseite; mit einem späteren Datum funktioniert derselbe Link wieder.</div></div>
+    </form>
     <form method="post" data-confirm="Neuen Link erzeugen? Der bisherige QR-Code funktioniert danach nicht mehr."><?= hidden(['a' => 'emp_token', 'id' => $e['id']]) ?><button class="btn sm danger"><?= icon('key', 16) ?> Neuen Link erzeugen (bei Verlust)</button></form>
   </div>
   <div class="card" id="farbe" data-panel="qr">

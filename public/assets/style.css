@@ -672,3 +672,10 @@ dialog.pdfv::backdrop{background:rgba(15,23,42,.55);backdrop-filter:blur(3px)}
 .restore-setup{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .restore-setup summary{cursor:pointer;font-weight:600;color:var(--mut);font-size:.92rem}
 .restore-setup form{margin-top:12px}
+.recovery-codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+.recovery-codes code{display:block;text-align:center;padding:6px 8px;font-size:.95rem;letter-spacing:.5px}
+.mfa-qr{display:flex;justify-content:center;margin:12px 0 6px}
+.mfa-qr img,.mfa-qr canvas{padding:8px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.mfa-secret{word-break:break-all}
+.mfa-code{font-size:1.4rem;letter-spacing:4px;text-align:center}
+.notice.ok{background:var(--acc-soft);color:#134e4a;border-color:#99d8cc}
