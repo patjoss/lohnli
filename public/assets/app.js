@@ -25,20 +25,21 @@ const jsonData = id => { const el = document.getElementById(id); try { return el
 
   window.pkSupported = () => !!(window.PublicKeyCredential && navigator.credentials);
 
-  window.pkRegister = async function (name, msgEl) {
+  window.pkRegister = async function (name, msgEl, base) {
+    base = base || 'pk_reg';
     try {
-      const o = await post('pk_reg_options');
+      const o = await post(base + '_options');
       o.challenge = b64u.dec(o.challenge);
       o.user.id = b64u.dec(o.user.id);
       o.excludeCredentials = (o.excludeCredentials || []).map(c => ({...c, id: b64u.dec(c.id)}));
       const cred = await navigator.credentials.create({publicKey: o});
-      await post('pk_reg_finish', {
+      const j = await post(base + '_finish', {
         name: name || '',
         clientDataJSON: b64u.enc(cred.response.clientDataJSON),
         attestationObject: b64u.enc(cred.response.attestationObject),
       });
       msg(msgEl, 'Passkey gespeichert.', false);
-      setTimeout(() => location.reload(), 700);
+      setTimeout(() => { if (typeof j.next === 'string') location.href = './' + j.next; else location.reload(); }, 700);
     } catch (e) {
       msg(msgEl, e.name === 'NotAllowedError' ? 'Abgebrochen.' : (e.name === 'InvalidStateError' ? 'Dieses Gerät hat bereits einen Passkey.' : e.message), true);
     }
@@ -68,6 +69,7 @@ const jsonData = id => { const el = document.getElementById(id); try { return el
     if (t) t.addEventListener('click', () => document.body.classList.toggle('nav-open'));
     // Bestätigungen
     document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
+    document.querySelectorAll('button[data-confirm-btn]').forEach(b => b.addEventListener('click', e => { if (!confirm(b.dataset.confirmBtn)) e.preventDefault(); }));
     // QR-Codes (Personenseite, Karte, Aushang)
     document.querySelectorAll('[data-qr]').forEach(el => { if (window.QRCode) new QRCode(el, {text: el.dataset.qr, width: +el.dataset.size || 200, height: +el.dataset.size || 200, correctLevel: QRCode.CorrectLevel.M}); });
     // Erinnerung: Felder je nach Regel
@@ -80,7 +82,7 @@ const jsonData = id => { const el = document.getElementById(id); try { return el
     if (!t) return;
     if (t.hasAttribute('data-print')) { window.print(); return; }
     if (t.hasAttribute('data-pk-login')) { window.pkLogin(document.getElementById('pkmsg'), t.dataset.next || ''); return; }
-    if (t.hasAttribute('data-pk-register')) { window.pkRegister((document.getElementById('pkname') || {}).value, document.getElementById('pkmsg')); return; }
+    if (t.hasAttribute('data-pk-register')) { window.pkRegister((document.getElementById('pkname') || {}).value, document.getElementById('pkmsg'), t.dataset.pkRegister); return; }
     if (t.hasAttribute('data-pain-submit')) {
       const ids = [...document.querySelectorAll('.sel:checked')].map(c => c.value).join(',');
       if (!ids) { ev.preventDefault(); alert('Bitte mindestens eine Abrechnung markieren.'); return; }

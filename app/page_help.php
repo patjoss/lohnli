@@ -39,7 +39,7 @@ $toc = ['start' => 'Überblick und Anmeldung', 'setup' => 'Einstellungen einrich
 <tr><td>Sozialversicherungen</td><td>AHV/ALV-Sätze und Arbeitgeberbeiträge in <b>Zeiträumen</b> (neuer Zeitraum ab 1. Januar), Rundung</td></tr>
 <tr><td>Zahlung</td><td>Zahltag und Zahlungstext für die Zahlungsdatei</td></tr>
 <tr><td>Mail</td><td>SMTP, Absender, Signatur, Versand (Abrechnung an die Person, Bericht an alle Admins, Zahlungsdatei an die abrechnende Person), Mail-Vorschau aller Mails, Testmail</td></tr>
-<tr><td>Anmeldung</td><td>Authentik (Issuer, Client-ID, Secret, <b>Erforderliche Gruppe</b>), Passkey- und Passwort-Login</td></tr>
+<tr><td>Anmeldung</td><td>Authentik (Issuer, Client-ID, Secret, <b>Erforderliche Gruppe</b>), Passkey- und Passwort-Login, Zwei-Faktor-Pflicht</td></tr>
 <tr><td>Erinnerungen</td><td>Mails vor Monatsende, für offene Abrechnungen und den Jahresabschluss; <b>eigene Erinnerungen</b> mit Tag und Uhrzeit</td></tr>
 <tr><td>Backup</td><td>Automatisches Backup per Mail, Backup-Passwort, Backup jetzt senden oder herunterladen, Backup einspielen</td></tr>
 <tr><td>System</td><td>Name und Logo der Anwendung, Cronjob-Befehl und letzter Lauf</td></tr>
@@ -218,7 +218,8 @@ $toc = ['start' => 'Überblick und Anmeldung', 'setup' => 'Einstellungen einrich
 
 <h3>Sicherheit</h3>
 <ul><li>Zugang nur für Mitglieder der Authentik-Gruppe, per Passkey oder (falls erlaubt) Passwort; 5 Fehlversuche sperren eine IP-Adresse für 15 Minuten.</li>
-<li>Der Erfassungslink ist persönlich – bei Verlust «Neuen Link erzeugen».</li>
+<li><b>Zwei-Faktor</b>: unter <b>Mein Konto</b> eine Authenticator-App einrichten (QR-Code scannen, Code eingeben) und die Wiederherstellungscodes aufbewahren. Einstellungen → Anmeldung → «Zwei-Faktor oder Passkey für Admins Pflicht»: Jedes Admin-Konto braucht dann eine Authenticator-App oder einen Passkey, das Passwort allein genügt nicht mehr. Wer noch nichts hat, wählt bei der nächsten Anmeldung eines davon. Handy oder Passkey verloren: mit einem Wiederherstellungscode anmelden oder von einem anderen Admin unter <b>Admins</b> den zweiten Faktor zurücksetzen lassen.</li>
+<li>Der Erfassungslink ist persönlich – bei Verlust «Neuen Link erzeugen». Unter <b>QR-Code</b> lässt sich ein <b>Ablaufdatum</b> setzen (z. B. für Aushilfen); danach zeigt der Link eine Fehlerseite, mit einem späteren Datum funktioniert er wieder. Ablaufende Links erscheinen in der Übersicht unter Termine.</li>
 <li>Alle Aktionen stehen im <b>Protokoll</b>.</li></ul>
 <h3>Austritt einer Person</h3>
 <ol><li>Bei der Person <b>Austritt</b> eintragen und speichern – die Checkliste erscheint.</li>

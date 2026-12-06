@@ -31,7 +31,8 @@ function db(bool $reopen = false): PDO
     return $pdo;
 }
 
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
+const SCHEMA_MIN = 15;      // ältere Datenbanken (und Backups) werden nicht mehr unterstützt
 
 /** Datenbankschema anlegen bzw. aktualisieren (künftige Änderungen als «if ($v < 16) …» anhängen) */
 function migrate(PDO $pdo): void
@@ -39,7 +40,14 @@ function migrate(PDO $pdo): void
     $pdo->exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)");
     $v = (int)($pdo->query("SELECT value FROM settings WHERE key='_schema'")->fetchColumn() ?: 0);
     if ($v === 0) { schema_create($pdo); return; }
-    if ($v < SCHEMA_VERSION) throw new RuntimeException('Datenbank-Version ' . $v . ' wird nicht mehr unterstützt.');
+    if ($v < SCHEMA_MIN) throw new RuntimeException('Datenbank-Version ' . $v . ' wird nicht mehr unterstützt.');
+    if ($v < 16) {   // Zwei-Faktor (TOTP) und Ablaufdatum der Mitarbeiter-Links
+        $pdo->exec('ALTER TABLE users ADD COLUMN totp_secret TEXT');
+        $pdo->exec('ALTER TABLE users ADD COLUMN totp_last INTEGER NOT NULL DEFAULT 0');
+        $pdo->exec('ALTER TABLE users ADD COLUMN totp_recovery TEXT');
+        $pdo->exec('ALTER TABLE employees ADD COLUMN token_until TEXT');
+    }
+    if ($v < SCHEMA_VERSION) $pdo->exec("INSERT OR REPLACE INTO settings VALUES ('_schema','" . SCHEMA_VERSION . "')");
 }
 
 function schema_create(PDO $pdo): void
@@ -47,11 +55,12 @@ function schema_create(PDO $pdo): void
     $pdo->beginTransaction();
     $pdo->exec(<<<'SQL'
     CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE COLLATE NOCASE, pw_hash TEXT,
-        invite_token TEXT, invite_until TEXT, created_at TEXT, last_login TEXT, oidc_sub TEXT, lang TEXT NOT NULL DEFAULT 'de');
+        invite_token TEXT, invite_until TEXT, created_at TEXT, last_login TEXT, oidc_sub TEXT, lang TEXT NOT NULL DEFAULT 'de',
+        totp_secret TEXT, totp_last INTEGER NOT NULL DEFAULT 0, totp_recovery TEXT);
     CREATE TABLE IF NOT EXISTS passkeys (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         cred_id TEXT UNIQUE NOT NULL, public_key TEXT NOT NULL, sign_count INTEGER DEFAULT 0, name TEXT, created_at TEXT, last_used TEXT);
     CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, who TEXT, what TEXT);
-    CREATE TABLE IF NOT EXISTS employees (id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT UNIQUE, active INTEGER DEFAULT 1, color TEXT, data TEXT, created_at TEXT);
+    CREATE TABLE IF NOT EXISTS employees (id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT UNIQUE, token_until TEXT, active INTEGER DEFAULT 1, color TEXT, data TEXT, created_at TEXT);
     CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, date TEXT NOT NULL, time_from TEXT, time_to TEXT,
         pause_min INTEGER DEFAULT 0, hours REAL NOT NULL, expense REAL DEFAULT 0, expense_note TEXT, note TEXT, source TEXT DEFAULT 'admin',
         created_at TEXT, updated_at TEXT, receipt TEXT, receipt_name TEXT, exp_status TEXT, exp_reason TEXT, exp_by TEXT, exp_at TEXT);
@@ -364,7 +373,7 @@ function hydrate_emp(array $r): array
         // fehlende oder leere Zahlen-/Schalterfelder erhalten den Standardwert
         if (!array_key_exists($k, $d) || ($d[$k] === '' && in_array($def[3], ['bool', 'number', 'pct', 'money', 'weekdays'], true))) $d[$k] = $def[0];
     }
-    $meta = ['id' => (int)$r['id'], 'token' => $r['token'], 'active' => (int)$r['active'], 'color' => $r['color'] ?: EMP_COLORS[0]];
+    $meta = ['id' => (int)$r['id'], 'token' => $r['token'], 'token_until' => (string)($r['token_until'] ?? ''), 'active' => (int)$r['active'], 'color' => $r['color'] ?: EMP_COLORS[0]];
     $base = $d + $meta;
     // Angezeigt und verwendet werden die heute gültigen Werte; die Stammwerte bleiben in «_base»
     $cur = apply_periods($base, rate_periods((int)$r['id']), date('Y-m-01'), emp_mutable_fields());
@@ -434,8 +443,8 @@ function employee(int $id): ?array
 function employee_by_token(string $t): ?array
 {
     if ($t === '') return null;
-    $st = db()->prepare('SELECT * FROM employees WHERE token=? AND active=1');
-    $st->execute([$t]);
+    $st = db()->prepare("SELECT * FROM employees WHERE token=? AND active=1 AND (token_until IS NULL OR token_until='' OR token_until >= ?)");
+    $st->execute([$t, date('Y-m-d')]);
     $r = $st->fetch();
     return $r ? hydrate_emp($r) : null;
 }
@@ -555,11 +564,14 @@ function current_user(): ?array
 
 function users(): array { return db()->query('SELECT * FROM users ORDER BY id')->fetchAll(); }
 
-function login_user(int $uid): void
+/** $strong: Anmeldung mit zwei Faktoren (Passwort + Code, Passkey oder OIDC) */
+function login_user(int $uid, bool $strong = false): void
 {
     session_start_safe();
     session_regenerate_id(true);
+    unset($_SESSION['mfa']);
     $_SESSION['uid'] = $uid;
+    $_SESSION['strong'] = $strong;
     $_SESSION['since'] = $_SESSION['seen'] = time();
     unset($_SESSION['no_auto']);
     db()->prepare('UPDATE users SET last_login=? WHERE id=?')->execute([date('c'), $uid]);

@@ -66,10 +66,12 @@ foreach (reminders() as $r) if (!empty($r['on'])) { $rt = reminder_next($r); $te
 $yc = $m >= 11 ? $y : $y - 1;
 $terms[] = [mktime(0, 0, 0, 1, 31, $yc + 1), 'Lohnausweise ' . $yc, 'abgeben an Mitarbeitende'];
 $terms[] = [mktime(0, 0, 0, 1, 30, $yc + 1), 'Lohndeklaration AHVeasy ' . $yc, 'SVA Zürich'];
+foreach ($EMPS as $x) if ($x['token_until'] !== '' && $x['token_until'] <= date('Y-m-d', strtotime('+30 days')))
+    $terms[] = [strtotime($x['token_until']), 'Erfassungslink ' . emp_first($x), $x['token_until'] < date('Y-m-d') ? 'abgelaufen' : 'läuft ab'];
 usort($terms, fn($a, $b) => $a[0] <=> $b[0]);
 $inDays = function (int $ts): string {
     $d = (int)round((strtotime(date('Y-m-d', $ts)) - strtotime('today')) / 86400);
-    return $d <= 0 ? 'heute' : ($d === 1 ? 'morgen' : 'in ' . $d . ' Tagen');
+    return $d < 0 ? ($d === -1 ? 'gestern' : 'vor ' . -$d . ' Tagen') : ($d === 0 ? 'heute' : ($d === 1 ? 'morgen' : 'in ' . $d . ' Tagen'));
 };
 // Diagramm: Brutto pro Monat, laufendes Jahr gegen Vorjahr
 $mx = 1.0;

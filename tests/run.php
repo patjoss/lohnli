@@ -43,6 +43,23 @@ echo "Sicherheit\n";
 $ok(safe_back('?p=home', 'x') === '?p=home' && safe_back('https://evil.example', 'x') === 'x' && safe_back("?p=a\r\nX: y", 'x') === 'x', 'Rücksprung nur relativ');
 $ok(h('<script>"\'') === '&lt;script&gt;&quot;&#039;', 'HTML-Escaping');
 
+echo "Zwei-Faktor und Links\n";
+require_once APP_DIR . '/totp.php';
+$rfc = b32_encode('12345678901234567890');
+$ok(totp_code($rfc, 1) === '287082' && totp_code($rfc, 37037036) === '081804', 'TOTP nach RFC 6238');
+$ok(b32_decode(b32_encode("\x00\xffabc")) === "\x00\xffabc", 'Base32 hin und zurück');
+$ok(totp_verify($rfc, '287082', 0, 59) === 1 && totp_verify($rfc, '287082', 1, 59) === false, 'Code gilt nur einmal');
+$ok(totp_verify($rfc, '000000', 0, 59) === false, 'falscher Code abgelehnt');
+[$plain, $hashes] = totp_recovery_new();
+$ok(count($plain) === 8 && password_verify($plain[0], $hashes[0]), 'Wiederherstellungscodes');
+$eid = save_employee(null, ['emp_name' => 'Test Person']);
+$tok = (string)db()->query("SELECT token FROM employees WHERE id=$eid")->fetchColumn();
+$ok(employee_by_token($tok) !== null, 'Link ohne Ablaufdatum gültig');
+db()->prepare('UPDATE employees SET token_until=? WHERE id=?')->execute([date('Y-m-d', strtotime('-1 day')), $eid]);
+$ok(employee_by_token($tok) === null, 'abgelaufener Link gesperrt');
+db()->prepare('UPDATE employees SET token_until=? WHERE id=?')->execute([date('Y-m-d'), $eid]);
+$ok(employee_by_token($tok) !== null, 'Link gilt bis und mit Ablaufdatum');
+
 echo "Backup\n";
 require_once APP_DIR . '/backup.php';
 db()->prepare('INSERT INTO users (name, email, pw_hash, created_at) VALUES (?,?,?,?)')->execute(['Test', 't@example.com', 'x', date('c')]);

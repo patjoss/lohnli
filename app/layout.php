@@ -153,7 +153,7 @@ function settings_layout(): array
         ],
         'Anmeldung' => [
             ['OpenID Connect (Authentik)', 'Login über deinen eigenen Anmeldedienst. Mit «Erforderliche Gruppe» kommen alle Mitglieder dieser Gruppe hinein (Konto wird automatisch angelegt); ohne Gruppe nur eingeladene Admins mit derselben E-Mail.', 'shield', [['oidc_enabled', 12], ['oidc_label', 12], ['oidc_issuer', 12], ['oidc_client_id', 6], ['oidc_client_secret', 6], ['oidc_group', 12]]],
-            ['Weitere Anmeldearten', 'Nicht benötigte Anmeldearten ausblenden. Mindestens eine muss funktionieren.', 'key', [['login_passkey', 12], ['login_password', 12]]],
+            ['Weitere Anmeldearten und Zwei-Faktor', 'Nicht benötigte Anmeldearten ausblenden – mindestens eine muss funktionieren. Optional Zwei-Faktor oder Passkey für alle Admins verlangen.', 'key', [['login_passkey', 12], ['login_password', 12], ['login_2fa_required', 12]]],
         ],
         'Backup' => [
             ['Backup per Mail', 'Datenbank, Dokumente und Quittungen als verschlüsseltes ZIP an dich. Sofort senden oder herunterladen: unten unter «Backup jetzt».', 'shield', [['backup_enabled', 12], ['backup_interval', 4], ['backup_email', 8], ['backup_password', 12], ['backup_files', 12]]],

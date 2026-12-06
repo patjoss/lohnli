@@ -68,6 +68,7 @@ return [
     'oidc_group'         => ['', 'Erforderliche Gruppe', 'Anmeldung', 'text', 'Name der Authentik-Gruppe der Berechtigten. Mitglieder werden beim ersten Login automatisch als Admin angelegt. Leer = keine Prüfung, nur eingeladene Admins'],
     'login_passkey'      => ['1', 'Anmeldung mit Passkey anzeigen', 'Anmeldung', 'bool', 'Ausschalten blendet den Passkey-Knopf auf der Anmeldeseite aus'],
     'login_password'     => ['1', 'Anmeldung mit Passwort erlauben', 'Anmeldung', 'bool', 'Ausschalten erst, wenn OIDC oder Passkey funktioniert'],
+    'login_2fa_required' => ['0', 'Zwei-Faktor oder Passkey für Admins Pflicht', 'Anmeldung', 'bool', 'Jedes Admin-Konto braucht eine Authenticator-App oder einen Passkey; Passwort allein genügt nicht mehr. Wer noch nichts hat, richtet eines davon bei der nächsten Anmeldung ein. Bei OIDC entscheidet der Anmeldedienst.'],
 
     // --- Erinnerungen -------------------------------------------------------
     'remind_emp'       => ['1', 'Mitarbeitende vor Monatsende an Stundenkontrolle erinnern', 'Erinnerungen', 'bool'],

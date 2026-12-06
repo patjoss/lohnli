@@ -53,6 +53,8 @@ Backup und Wiederherstellung, Übersetzungen, Sicherheitsfunktionen. Läuft mit 
 - **Trennung**: Nur `public/` ist erreichbar; Datenbank, Dokumente und Konfiguration liegen ausserhalb (Rechte 0750, umask 027).
 - **Anmeldung**: Passwort (min. 10 Zeichen, bcrypt), Passkeys (WebAuthn mit Origin-, RP-ID- und Zählerprüfung) oder OIDC
   (PKCE, state, nonce, Signatur-, iss-, aud- und exp-Prüfung). Sperre nach 5 Fehlversuchen pro IP für 15 Minuten.
+- **Zwei-Faktor**: TOTP (RFC 6238) mit Authenticator-App, Schutz vor Wiederverwendung, Wiederherstellungscodes (gehasht);
+  in den Einstellungen als Pflicht für alle Admins schaltbar – erfüllt mit Authenticator-App oder Passkey (OIDC: Anmeldedienst).
 - **Sitzung**: eigenes Cookie (HttpOnly, Secure, SameSite=Lax, strict mode), neue ID nach Anmeldung, Ablauf nach 4 Std.
   Inaktivität bzw. 7 Tagen.
 - **Anfragen**: CSRF-Token für alle Änderungen, Prepared Statements, Ausgaben HTML-escaped, Rücksprünge nur relativ.
@@ -64,11 +66,11 @@ Backup und Wiederherstellung, Übersetzungen, Sicherheitsfunktionen. Läuft mit 
 - **Protokoll**: Anmeldungen, Fehlversuche und Änderungen; Aufbewahrung 5 Jahre.
 - **Backup**: ZIP mit AES-256 (Passwort in den Einstellungen), per Mail oder Download.
 - **Backup einspielen**: Einstellungen → Backup, bei einer Neuinstallation direkt auf der Seite «Ersteinrichtung» (mit Setup-Schlüssel), oder auf dem Server mit `php cli/restore.php Backup.zip` (Passwort per Rückfrage oder `LOHN_BACKUP_PW`, `--yes` ohne Bestätigung). Der bisherige Stand wird vorher unter `data/restore/` gesichert; `data/config.php` bleibt unverändert.
-- **Mitarbeitende**: bewusst ohne Passwort über einen geheimen Link (96 Bit Zufall, `no-referrer`, nur aktive Personen);
-  bei Verlust unter *QR-Code* einen neuen Link erzeugen.
+- **Mitarbeitende**: bewusst ohne Passwort über einen geheimen Link (96 Bit Zufall, `no-referrer`, nur aktive Personen,
+  optional mit Ablaufdatum); bei Verlust unter *QR-Code* einen neuen Link erzeugen.
 
-Restrisiken: `style-src 'unsafe-inline'` (nur Stile), keine Zwei-Faktor-Pflicht für Passwort-Logins (Passkey/OIDC empfohlen),
-Mitarbeiter-Link ohne Ablauf (gewollt).
+Restrisiken: `style-src 'unsafe-inline'` (nur Stile), Zwei-Faktor-Pflicht standardmässig aus (einschalten empfohlen),
+Mitarbeiter-Link standardmässig ohne Ablauf (gewollt).
 
 ## Lizenz
 

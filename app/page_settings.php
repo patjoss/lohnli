@@ -207,6 +207,38 @@ page_head($ACCOUNT ? 'Mein Konto' : 'Einstellungen', $ACCOUNT ? 'account' : 'set
       <div id="pkmsg" class="pk-msg" hidden></div>
     </div>
   </div>
+  <?php $tp = $_SESSION['totp_pending'] ?? null; $newCodes = $_SESSION['totp_codes'] ?? null; unset($_SESSION['totp_codes']);
+        $left = count(json_decode((string)$ME['totp_recovery'], true) ?: []); ?>
+  <div class="card" id="mfa">
+    <div class="card-head"><h2><?= icon('shield') ?> Zwei-Faktor (Authenticator-App)</h2></div>
+    <p class="small mut">Bei der Anmeldung mit Passwort zusätzlich ein Code aus einer App wie Google Authenticator, Microsoft Authenticator, 1Password oder Bitwarden. Passkeys sind bereits zwei Faktoren und brauchen keinen Code.</p>
+    <?php if ($newCodes): ?>
+      <div class="notice ok"><?= icon('check') ?><div><b>Wiederherstellungscodes</b> – jetzt notieren oder ausdrucken, sie werden nur einmal angezeigt. Jeder Code funktioniert einmal.
+        <div class="recovery-codes"><?php foreach ($newCodes as $c): ?><code><?= h($c) ?></code><?php endforeach; ?></div></div></div>
+    <?php endif; ?>
+    <?php if ($ME['totp_secret']): ?>
+      <p class="small"><span class="chip ok"><?= icon('check', 14) ?> aktiv</span> <?= $left ?> Wiederherstellungscode<?= $left === 1 ? '' : 's' ?> übrig</p>
+      <form method="post" class="row"><?= hidden(['a' => 'totp_codes']) ?>
+        <div><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Aktueller Code" required maxlength="12"></div>
+        <div style="flex:0 0 auto"><button class="btn"><?= icon('key') ?> Neue Wiederherstellungscodes</button></div>
+        <?php $canRemove = !totp_required() || $pks; if ($canRemove): ?><div style="flex:0 0 auto"><button class="btn ghost danger" name="remove" value="1" data-confirm-btn="Authenticator-App entfernen?"><?= icon('trash', 16) ?> Entfernen</button></div><?php endif; ?>
+      </form>
+      <?php if (!$canRemove): ?><p class="hint">Für Admins ist ein zweiter Faktor Pflicht – entfernen geht erst, wenn du einen Passkey hast. Neues Handy? Mit einem Wiederherstellungscode anmelden oder einen anderen Admin bitten, deine Zwei-Faktor-Anmeldung unter «Admins» zurückzusetzen.</p><?php endif; ?>
+    <?php elseif ($tp): ?>
+      <p class="small">1. Code mit der App scannen&nbsp;&nbsp;2. angezeigten 6-stelligen Code eingeben</p>
+      <div class="mfa-qr" data-qr="<?= h(totp_uri($tp, (string)$ME['email'])) ?>" data-size="170"></div>
+      <p class="small mut" style="text-align:center">Manuell: <code class="mfa-secret"><?= h(trim(chunk_split($tp, 4, ' '))) ?></code></p>
+      <form method="post" class="row"><?= hidden(['a' => 'totp_confirm']) ?>
+        <div><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code aus der App" required maxlength="6" autofocus></div>
+        <div style="flex:0 0 auto"><button class="btn pri"><?= icon('check') ?> Bestätigen</button></div>
+      </form>
+      <form method="post" style="margin-top:8px"><?= hidden(['a' => 'totp_cancel']) ?><button class="btn sm ghost">Abbrechen</button></form>
+      <script src="assets/qrcode.min.js?v=1"></script>
+    <?php else: ?>
+      <?php if (totp_required()): ?><p class="small" style="color:<?= $pks ? 'var(--mut)' : 'var(--warn)' ?>"><?= $pks ? 'Nicht nötig: Du hast einen Passkey und erfüllst die Zwei-Faktor-Pflicht damit.' : 'Für Admins Pflicht: Authenticator-App oder Passkey einrichten.' ?></p><?php endif; ?>
+      <form method="post"><?= hidden(['a' => 'totp_start']) ?><button class="btn pri"><?= icon('shield') ?> Einrichten</button></form>
+    <?php endif; ?>
+  </div>
   <div>
     <form method="post" class="card"><?= hidden(['a' => 'profile_save']) ?>
       <div class="card-head"><h2>Profil</h2></div>
@@ -246,10 +278,11 @@ page_head($ACCOUNT ? 'Mein Konto' : 'Einstellungen', $ACCOUNT ? 'account' : 'set
         $n = db()->prepare('SELECT COUNT(*) FROM passkeys WHERE user_id=?'); $n->execute([$u['id']]); $n = (int)$n->fetchColumn(); ?>
       <tr>
         <td><span class="person"><span class="avatar sm" style="--c:#475569"><?= h(mb_strtoupper(mb_substr($u['name'], 0, 1))) ?></span><span><b><?= h($u['name']) ?></b><span class="mut small"><?= h($u['email']) ?></span></span></span></td>
-        <td class="small"><?php if ($u['invite_token']): ?><span class="chip warn">eingeladen</span><?php else: ?><?= $n ? '<span class="chip ok">' . $n . ' Passkey' . ($n > 1 ? 's' : '') . '</span>' : '<span class="chip">Passwort</span>' ?><?php endif; ?>
+        <td class="small"><?php if ($u['invite_token']): ?><span class="chip warn">eingeladen</span><?php else: ?><?= $n ? '<span class="chip ok">' . $n . ' Passkey' . ($n > 1 ? 's' : '') . '</span>' : '<span class="chip">Passwort</span>' ?><?= $u['totp_secret'] ? ' <span class="chip ok">App</span>' : (totp_required() && !$n ? ' <span class="chip warn">ohne 2. Faktor</span>' : '') ?><?php endif; ?>
           <?= $u['last_login'] ? '<div class="mut">zuletzt ' . date('d.m.Y', strtotime($u['last_login'])) . '</div>' : '' ?></td>
         <td class="r nowrap">
           <?php if ($u['invite_token']): ?><form class="inline" method="post"><?= hidden(['a' => 'user_reinvite', 'id' => $u['id']]) ?><button class="btn sm">Erneut einladen</button></form><?php endif; ?>
+          <?php if (($u['totp_secret'] || $n) && (int)$u['id'] !== (int)$ME['id']): ?><form class="inline" method="post" data-confirm="Zweiten Faktor von <?= h($u['name']) ?> zurücksetzen (Authenticator-App und Passkeys)? Bei der nächsten Anmeldung mit Passwort richtet <?= h($u['name']) ?> neu ein."><?= hidden(['a' => 'totp_reset', 'id' => $u['id']]) ?><button class="btn sm">2. Faktor zurücksetzen</button></form><?php endif; ?>
           <?php if ((int)$u['id'] !== (int)$ME['id']): ?><form class="inline" method="post" data-confirm="<?= h($u['name']) ?> als Admin entfernen?"><?= hidden(['a' => 'user_del', 'id' => $u['id']]) ?><button class="btn sm ghost danger"><?= icon('trash', 16) ?></button></form><?php else: ?><span class="chip">du</span><?php endif; ?>
         </td>
       </tr>
