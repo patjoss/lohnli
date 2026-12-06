@@ -7,14 +7,50 @@ Die Mitarbeitenden erfassen ihre Stunden selbst per persönlichem Link oder QR-C
 Lohnli die Lohnabrechnung und die Zahlungsdatei (pain.001) fürs E-Banking; im Januar liefert es alle Werte
 für AHVeasy, die UVG-Meldung und den Lohnausweis.
 
-- Stundenerfassung am Handy, Spesen mit Quittungsfoto und Genehmigung
+<p align="center"><img src="docs/screenshots/uebersicht.webp" alt="Übersicht mit Kennzahlen, Bruttolohn pro Monat und Terminen" width="860"></p>
+
+## Funktionen
+
+**Für die Mitarbeitenden – am Handy, ohne Passwort**
+- Stunden erfassen («Heute wie immer» mit einem Tipp), Pausen, Auslagen mit Quittungsfoto
+- Ferien, Krankheit oder Unfall melden, Arztzeugnis hochladen
+- Lohnabrechnungen, Lohnausweise und Dokumente jederzeit abrufen
+- In ihrer Sprache: Deutsch, Englisch, Französisch, Italienisch, Spanisch, Portugiesisch – auch Mails und PDFs
+
+**Für dich als Arbeitgeber**
 - Lohnabrechnung mit AHV, ALV, Quellensteuer, Ferien- und Feiertagszuschlag, als PDF per Mail
-- Zahlungsdatei pain.001, Jahresabschluss (AHVeasy, UVG, Lohnausweis)
-- Ferien, Krankheit, Unfall mit Arztzeugnis; Lohnfortzahlung nach Zürcher, Berner oder Basler Skala
-- Arbeitsvertrag, Schlüsselquittung, Dokumente; Werte mit Gültigkeit ab einem Monat (Zeiträume)
-- Sprachen der Mitarbeitenden: Deutsch, Englisch, Französisch, Italienisch, Spanisch, Portugiesisch
-- Mehrere Admins, Anmeldung mit Passwort, Passkey oder OpenID Connect (z. B. Authentik)
+- Zahlungsdatei pain.001 fürs E-Banking
+- Spesen prüfen und genehmigen oder mit Begründung ablehnen
+- Jahresabschluss: Werte für AHVeasy, UVG-Meldung, Lohnausweis (Formular 11), Checkliste
+- Absenzen mit Lohnfortzahlung nach Zürcher, Berner oder Basler Skala, Krankentaggeld und Unfall
+- Arbeitsvertrag, Schlüsselquittung, Dokumentablage; Werte mit Gültigkeit ab einem Monat (Zeiträume)
+- Erinnerungen per Mail, Vergleich über die Jahre, Protokoll aller Änderungen
+
+**Sicher und selbst gehostet**
+- Anmeldung mit Passwort, Passkey oder OpenID Connect (z. B. Authentik)
+- Zwei-Faktor-Pflicht für Admins: Authenticator-App oder Passkey
+- Persönlicher Link für Mitarbeitende, optional mit Ablaufdatum
+- Verschlüsselte Backups per Mail oder Download, einfach wieder einspielen
 - Reines PHP 8 + SQLite, keine Abhängigkeiten – läuft auf jedem gewöhnlichen PHP-Webhosting
+
+## Screenshots
+
+| Monat abrechnen | Mitarbeitende |
+|---|---|
+| <img src="docs/screenshots/monat.webp" alt="Monatsansicht mit Arbeitszeiten und Abrechnung" width="420"> | <img src="docs/screenshots/person.webp" alt="Stammdaten einer Mitarbeiterin" width="420"> |
+| **Jahresabschluss** | **AHVeasy Schritt für Schritt** |
+| <img src="docs/screenshots/jahr.webp" alt="Jahresübersicht mit Lohnausweis" width="420"> | <img src="docs/screenshots/ahveasy.webp" alt="Werte zum Eintragen in AHVeasy" width="420"> |
+
+**Erfassungsseite der Mitarbeitenden**
+
+<p>
+<img src="docs/screenshots/handy-erfassen.webp" alt="Stunden erfassen" width="200">
+<img src="docs/screenshots/handy-monat.webp" alt="Monatsübersicht mit Spesen" width="200">
+<img src="docs/screenshots/handy-absenzen.webp" alt="Ferien, Krankheit oder Unfall melden" width="200">
+<img src="docs/screenshots/handy-dokumente.webp" alt="Eigene Dokumente" width="200">
+</p>
+
+<sub>Alle Screenshots mit erfundenen Demo-Daten.</sub>
 
 > Lohnli ersetzt keine Rechts- oder Steuerberatung. Massgebend sind Arbeitsvertrag, Normalarbeitsvertrag (NAV),
 > die Vorgaben der Ausgleichskasse und eure Versicherungspolicen. Prüfe die Sätze in den Einstellungen.
