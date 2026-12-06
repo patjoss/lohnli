@@ -1,0 +1,8 @@
+# Eigene Fehlerseiten (Apache); Verzeichnislisten aus
+ErrorDocument 403 /index.php?a=error&c=403
+ErrorDocument 404 /index.php?a=error&c=404
+ErrorDocument 500 /index.php?a=error&c=500
+Options -Indexes
+<Files ".user.ini">
+    Require all denied
+</Files>

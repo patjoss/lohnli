@@ -1,0 +1,4 @@
+# Laufzeitdaten und lokale Konfiguration – nie ins Repository
+/data/*
+!/data/.keep
+.DS_Store
