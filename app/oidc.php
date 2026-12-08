@@ -27,7 +27,6 @@ function http_req(string $method, string $url, ?array $form = null): array
         $res = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
-        curl_close($ch);
         if ($res === false) throw new RuntimeException('Verbindung zum Anmeldedienst fehlgeschlagen: ' . $err);
     } else {
         $ctx = stream_context_create(['http' => ['method' => $method, 'timeout' => 15, 'ignore_errors' => true,
