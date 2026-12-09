@@ -33,6 +33,23 @@ $ok($p['spesen'] == 0.0, 'offene Spesen werden nicht ausbezahlt');
 $p = compute_payslip(2026, 1, [['hours' => 3, 'expense' => 20, 'exp_status' => 'approved', 'date' => '2026-01-05', 'time_from' => null, 'time_to' => null, 'pause_min' => 0, 'note' => '', 'expense_note' => '']], [], $s);
 $ok($p['spesen'] == 20.0, 'genehmigte Spesen werden ausbezahlt');
 
+echo "Ordentliches Verfahren\n";
+$po = compute_payslip(2026, 3, [['hours' => 10, 'expense' => 0, 'date' => '2026-03-02', 'time_from' => null, 'time_to' => null, 'pause_min' => 0, 'note' => '']], [], array_merge($s, ['sva_procedure' => 'ordentlich']));
+$ok($po['tax'] == 0.0 && $po['proc'] === 'o' && abs($po['net'] - (307.15 + 17.35)) < 0.001, 'kein Steuerabzug, Netto ohne Steuer');
+$ok(!array_filter($po['lines'], fn($l) => $l[0] === '5060') && (float)$po['rates']['pct_tax'] === 0.0, 'keine Steuerzeile auf der Abrechnung');
+$pv = compute_payslip(2026, 3, [['hours' => 10, 'expense' => 0, 'date' => '2026-03-02', 'time_from' => null, 'time_to' => null, 'pause_min' => 0, 'note' => '']], [], $s);
+$ok($pv['proc'] === 'v' && $pv['tax'] == 17.35, 'vereinfachtes Verfahren unverändert');
+$ok(!sva_ordinary(2027), 'Standard: vereinfacht');
+db()->prepare('INSERT INTO rate_periods (employee_id, valid_from, data, created_at) VALUES (NULL, ?, ?, ?)')->execute(['2027-01-01', json_encode(['sva_procedure' => 'ordentlich']), date('c')]);
+rate_periods_reset();
+$ok(sva_ordinary(2027) && !sva_ordinary(2026) && sva_ordinary(2027, 1), 'Wechsel auf den 1. Januar über Zeiträume');
+db()->prepare('INSERT INTO sva_akonto (year, paid_on, amount, note, created_at) VALUES (?,?,?,?,?)')->execute([2027, '2027-03-31', 250.5, 'Q1', date('c')]);
+db()->prepare('INSERT INTO sva_akonto (year, paid_on, amount, note, created_at) VALUES (?,?,?,?,?)')->execute([2027, '2027-06-30', 249.5, 'Q2', date('c')]);
+$ok(sva_akonto_total(2027) === 500.0 && count(sva_akonto(2027)) === 2 && sva_akonto_total(2026) === 0.0, 'Akontobeiträge pro Jahr');
+$ok(abs(sva_expected(['ahv' => 10, 'alv' => 2, 'tax' => 0, 'ag' => ['ahv' => 10, 'alv' => 2, 'vk' => 1, 'fak' => 3, 'uvg' => 9]]) - 28.0) < 0.001, 'erwartete SVA-Rechnung ohne UVG');
+$ok(doc_words()['pt']['fuss_nr_o'] !== '' && dt('fuss_nr_o', ['nr' => '1']) !== 'fuss_nr_o', 'Fusszeile ordentliches Verfahren übersetzt');
+db()->exec('DELETE FROM rate_periods'); db()->exec('DELETE FROM sva_akonto'); rate_periods_reset();
+
 echo "Regeln\n";
 $ok(abs_scale_weeks('zh', 1) === 3 && abs_scale_weeks('zh', 2) === 8 && abs_scale_weeks('zh', 3) === 9 && abs_scale_weeks('zh', 30) === 26, 'Zürcher Skala');
 $ok(abs_scale_weeks('be', 2) === 4 && abs_scale_weeks('be', 5) === 13 && abs_scale_weeks('bs', 2) === 9, 'Berner und Basler Skala');

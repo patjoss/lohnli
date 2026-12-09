@@ -130,9 +130,10 @@ function la_official_pdf(array $e, int $y, ?string $issueDate = null): ?string
     return pdf_fill_form($tpl, require __DIR__ . '/form11_fields.php', $values, 253, 'Arial');
 }
 
-/** SVA-Lohndeklaration mit Steuerabzug (vereinfachtes Verfahren) ausfüllen */
+/** SVA-Lohndeklaration: vereinfachtes Verfahren = Formular mit Steuerabzug ausfüllen, ordentlich = eigene Lohnbescheinigung */
 function sva_pdf(int $y): string
 {
+    if (sva_ordinary($y)) return sva_ord_pdf($y);
     doc_lang_cur('de');   // Dokument nur auf Deutsch
     $tpl = __DIR__ . '/assets/sva_ld_steuerabzug.pdf';
     $s = all_settings();
@@ -188,4 +189,66 @@ function sva_pdf(int $y): string
     }
     if (count($rows) > 6) $v['bemerkung1'] = 'Weitere Mitarbeitende auf Beiblatt';
     return pdf_fill_form($tpl, require __DIR__ . '/sva_fields.php', $v, 299, 'Helv', 10);
+}
+
+/**
+ * Lohnbescheinigung im ordentlichen Verfahren: AHV-, ALV- und FAK-Löhne pro Person, dazu Akontobeiträge und Saldo.
+ * Die SVA hat dafür kein ausfüllbares Formular – die Werte werden in AHVeasy eingetragen, das PDF dient als Beleg.
+ */
+function sva_ord_pdf(int $y): string
+{
+    doc_lang_cur('de');   // Dokument nur auf Deutsch
+    require_once __DIR__ . '/pdf_style.php';
+    $s = all_settings();
+    $canton = strtoupper(trim((string)($s['employer_canton'] ?? '')) ?: 'ZH');
+    $alvMax = (float)sv_reference($y)['alv_max'];
+    $all = year_totals($y);
+    $rows = []; $tot = ['ahv' => 0.0, 'alv' => 0.0];
+    $list = [];
+    foreach (employees() as $e) {
+        $t = year_totals($y, $e['id']);
+        if ($t['gross'] <= 0) continue;
+        $list[] = [emp_at($e, $y, $t['to'] ?: 12), $t];
+    }
+    usort($list, fn($a, $b) => strcmp(emp_last($a[0]), emp_last($b[0])));
+    foreach ($list as [$e, $t]) {
+        $from = $t['from'] ?: 1; $to = $t['to'] ?: 12;
+        if ($e['emp_entry'] && substr($e['emp_entry'], 0, 4) == $y) $from = (int)substr($e['emp_entry'], 5, 2);
+        if ($e['emp_exit'] && substr($e['emp_exit'], 0, 4) == $y) $to = (int)substr($e['emp_exit'], 5, 2);
+        $ahv = ($e['ahv_exempt'] ?? '0') === '1' ? 0.0 : $t['gross'];
+        $alv = min($ahv, $alvMax);
+        $tot['ahv'] += $ahv; $tot['alv'] += $alv;
+        $rows[] = [emp_last($e) . ' ' . emp_firstnames($e), trim((string)$e['emp_ahv']), fmt_date($e['emp_birth']), sprintf('%02d–%02d', $from, $to), pdf_num($ahv), pdf_num($alv), pdf_num($ahv)];
+    }
+    $rows[] = ['_total' => ['Total', '', '', '', pdf_num($tot['ahv']), pdf_num($tot['alv']), pdf_num($tot['ahv'])]];
+
+    $p = new MiniPdf();
+    $p->title = "Lohnbescheinigung $y";
+    $p->addPage();
+    $yy = pdf_head($p, $s, 'SVA Zürich', "Lohnbescheinigung $y",
+        $s['employer_name'] . ', ' . $s['employer_street'] . ', ' . $s['employer_zip'] . ' ' . $s['employer_city'],
+        'Abrechnungs-Nr. ' . $s['sva_member_no'] . '  ·  ordentliches Verfahren  ·  Arbeitsort ' . $canton);
+    $yy = pdf_section($p, $yy, 'Löhne pro Person', 'Beträge in CHF');
+    pdf_table($p, $yy, [['Name', 44, 'L'], ['AHV-Nr.', 32, 'L'], ['Geburt', 20, 'L'], ['Monate', 16, 'L'], ['AHV-Lohn', 20, 'R'], ['ALV-Lohn', 20, 'R'], ['FAK ' . $canton, 20, 'R']],
+        $rows, ['size' => 8.4, 'rowh' => 6.2]);
+    $yy += 6;
+    $exp = sva_expected($all); $ak = sva_akonto_total($y);
+    $cw = (PDF_W - 5) / 2;
+    $left = [
+        ['AHV/IV/EO Arbeitnehmer + Arbeitgeber', 'CHF ' . pdf_num($all['ahv'] + $all['ag']['ahv'])],
+        ['ALV Arbeitnehmer + Arbeitgeber', 'CHF ' . pdf_num($all['alv'] + $all['ag']['alv'])],
+        ['Verwaltungskosten', 'CHF ' . pdf_num($all['ag']['vk'])],
+        ['FAK', 'CHF ' . pdf_num($all['ag']['fak'])],
+        ['Total Beiträge ca.', 'CHF ' . pdf_num($exp), true],
+    ];
+    $right = [['Akontobeiträge bezahlt', 'CHF ' . pdf_num($ak)]];
+    foreach (sva_akonto($y) as $r) $right[] = ['  ' . fmt_date($r['paid_on']) . ($r['note'] ? ' ' . mb_strimwidth((string)$r['note'], 0, 24, '…') : ''), pdf_num((float)$r['amount'])];
+    $right[] = [$exp >= $ak ? 'Nachzahlung ca.' : 'Gutschrift ca.', 'CHF ' . pdf_num(abs($exp - $ak)), true];
+    $h = 11 + max(count($left), count($right)) * 6.2 + 2;
+    pdf_card($p, PDF_X, $yy, $cw, 'Beiträge gemäss Lohnabrechnungen', $left, false, $h);
+    pdf_card($p, PDF_X + $cw + 5, $yy, $cw, 'Akonto und Saldo', $right, true, $h);
+    $yy += $h + 6;
+    pdf_notice($p, $yy, 'Werte für die Lohndeklaration in AHVeasy. Die SVA rechnet die Beiträge selbst und stellt die Differenz zu den Akontobeiträgen in Rechnung bzw. schreibt sie gut. Kein Steuerabzug: Die Angestellten versteuern den Lohn mit dem Lohnausweis.', 'acc');
+    pdf_foot($p, "Lohnbescheinigung $y · Abrechnungs-Nr. " . $s['sva_member_no'], 'Frist: 30. Januar ' . ($y + 1));
+    return $p->output();
 }

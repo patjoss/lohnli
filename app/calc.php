@@ -63,6 +63,9 @@ function compute_payslip(int $y, int $m, array $entries, array $extras, array $s
     $gross = round($base + $absPay + $vac + $hol + $zulagen, 2);
 
     $exempt = ($s['ahv_exempt'] ?? '0') === '1';
+    // Ordentliches Verfahren: kein Steuerabzug (Lohn wird mit dem Lohnausweis versteuert)
+    $ord = ($s['sva_procedure'] ?? 'vereinfacht') === 'ordentlich';
+    if ($ord) $s['pct_tax'] = '0';
     $ded = [];
     foreach ([
         ['5010', 'AHV/IV/EO-Beitrag', 'pct_ahv', 'ahv'],
@@ -110,7 +113,7 @@ function compute_payslip(int $y, int $m, array $entries, array $extras, array $s
 
     $pick = fn(array $keys) => array_intersect_key($s, array_flip($keys));
     return [
-        'v' => 2, 'year' => $y, 'month' => $m,
+        'v' => 2, 'year' => $y, 'month' => $m, 'proc' => $ord ? 'o' : 'v',
         'hours' => $hours, 'visits' => $visits, 'rate' => $rate,
         'base' => $base, 'abs_pay' => $absPay, 'abs_hours' => round($absHours, 2), 'absences' => $absList, 'vac' => $vac, 'zulagen' => $zulagen, 'gross' => $gross,
         'ahv' => $ded['ahv'], 'alv' => $ded['alv'], 'nbu' => $ded['nbu'], 'tax' => $ded['tax'],

@@ -27,6 +27,7 @@ function pz_groups(): array
             ['', [['employer_name', 6], ['employer_phone', 6], ['employer_street', 6], ['employer_zip', 2], ['employer_city', 2], ['employer_canton', 2]]],
         ]],
         'sv' => ['global', 'Sozialversicherungssätze', 'Abzüge der Arbeitnehmenden und Beiträge des Arbeitgebers', [
+            ['Abrechnungsverfahren', [['sva_procedure', 12]]],
             ['Abzüge Arbeitnehmende', [['pct_ahv', 6], ['pct_alv', 6]]],
             ['Beiträge Arbeitgeber (Information)', [['pct_ag_ahv', 4], ['pct_ag_alv', 4], ['pct_vk', 4], ['pct_fak', 6], ['pct_uvg', 6]]],
         ]],

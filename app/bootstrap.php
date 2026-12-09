@@ -31,7 +31,7 @@ function db(bool $reopen = false): PDO
     return $pdo;
 }
 
-const SCHEMA_VERSION = 16;
+const SCHEMA_VERSION = 17;
 const SCHEMA_MIN = 15;      // ältere Datenbanken (und Backups) werden nicht mehr unterstützt
 
 /** Datenbankschema anlegen bzw. aktualisieren (künftige Änderungen als «if ($v < 16) …» anhängen) */
@@ -46,6 +46,9 @@ function migrate(PDO $pdo): void
         $pdo->exec('ALTER TABLE users ADD COLUMN totp_last INTEGER NOT NULL DEFAULT 0');
         $pdo->exec('ALTER TABLE users ADD COLUMN totp_recovery TEXT');
         $pdo->exec('ALTER TABLE employees ADD COLUMN token_until TEXT');
+    }
+    if ($v < 17) {   // Akontobeiträge SVA (ordentliches Verfahren)
+        $pdo->exec('CREATE TABLE IF NOT EXISTS sva_akonto (id INTEGER PRIMARY KEY AUTOINCREMENT, year INTEGER NOT NULL, paid_on TEXT NOT NULL, amount REAL NOT NULL, note TEXT, created_at TEXT)');
     }
     if ($v < SCHEMA_VERSION) $pdo->exec("INSERT OR REPLACE INTO settings VALUES ('_schema','" . SCHEMA_VERSION . "')");
 }
@@ -81,6 +84,7 @@ function schema_create(PDO $pdo): void
     CREATE INDEX IF NOT EXISTS idx_abs ON absences(employee_id, date);
     CREATE TABLE IF NOT EXISTS emp_keys (id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, key_no TEXT NOT NULL, system TEXT, label TEXT,
         qty INTEGER NOT NULL DEFAULT 1, issued_at TEXT NOT NULL, returned_at TEXT, note TEXT, created_at TEXT);
+    CREATE TABLE IF NOT EXISTS sva_akonto (id INTEGER PRIMARY KEY AUTOINCREMENT, year INTEGER NOT NULL, paid_on TEXT NOT NULL, amount REAL NOT NULL, note TEXT, created_at TEXT);
     SQL);
     $pdo->exec("INSERT OR REPLACE INTO settings VALUES ('_schema','" . SCHEMA_VERSION . "')");
     $pdo->commit();

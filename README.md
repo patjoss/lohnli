@@ -1,7 +1,7 @@
 # Lohnli
 
 **Lohnabrechnung für Haushaltshilfen in der Schweiz** – für Privathaushalte, die eine Putzhilfe, Nanny,
-Haushalts- oder Gartenhilfe im Stundenlohn beschäftigen und im vereinfachten Verfahren über die SVA abrechnen.
+Haushalts- oder Gartenhilfe im Stundenlohn beschäftigen und über die SVA abrechnen – im vereinfachten oder im ordentlichen Verfahren.
 
 Die Mitarbeitenden erfassen ihre Stunden selbst per persönlichem Link oder QR-Code. Am Monatsende erstellt
 Lohnli die Lohnabrechnung und die Zahlungsdatei (pain.001) fürs E-Banking; im Januar liefert es alle Werte
@@ -18,7 +18,8 @@ für AHVeasy, die UVG-Meldung und den Lohnausweis.
 - In ihrer Sprache: Deutsch, Englisch, Französisch, Italienisch, Spanisch, Portugiesisch – auch Mails und PDFs
 
 **Für dich als Arbeitgeber**
-- Lohnabrechnung mit AHV, ALV, Quellensteuer, Ferien- und Feiertagszuschlag, als PDF per Mail
+- Lohnabrechnung mit AHV, ALV, NBU, Ferien- und Feiertagszuschlag, als PDF per Mail
+- Vereinfachtes Verfahren (mit 5 % Steuerabzug) oder ordentliches Verfahren (mit Akontobeiträgen); Quellensteuer und BVG werden nicht berechnet
 - Zahlungsdatei pain.001 fürs E-Banking
 - Spesen prüfen und genehmigen oder mit Begründung ablehnen
 - Jahresabschluss: Werte für AHVeasy, UVG-Meldung, Lohnausweis (Formular 11), Checkliste

@@ -3,7 +3,7 @@
 page_head('Anleitung', 'help');
 $img = fn(string $f, string $alt) => '<figure class="hf"><a href="assets/guide/' . $f . '" target="_blank"><img src="assets/guide/' . $f . '" alt="' . h($alt) . '" loading="lazy"></a><figcaption>' . h($alt) . '</figcaption></figure>';
 $toc = ['start' => 'Überblick und Anmeldung', 'setup' => 'Einstellungen einrichten', 'people' => 'Mitarbeitende', 'month' => 'Monatsabrechnung',
-        'list' => 'Abrechnungen und Vergleich', 'remind' => 'Erinnerungen', 'emp' => 'Erfassungsseite für Mitarbeitende', 'regeln' => 'Regeln: Absenzen und Richtwerte', 'spesen' => 'Spesen genehmigen', 'year' => 'Jahresabschluss', 'pdf' => 'PDFs ansehen, drucken, mailen', 'more' => 'Dokumente, Backup, Sicherheit, Austritt', 'faq' => 'Probleme und Lösungen'];
+        'list' => 'Abrechnungen und Vergleich', 'remind' => 'Erinnerungen', 'emp' => 'Erfassungsseite für Mitarbeitende', 'regeln' => 'Regeln: Absenzen und Richtwerte', 'verfahren' => 'Abrechnungsverfahren', 'spesen' => 'Spesen genehmigen', 'year' => 'Jahresabschluss', 'pdf' => 'PDFs ansehen, drucken, mailen', 'more' => 'Dokumente, Backup, Sicherheit, Austritt', 'faq' => 'Probleme und Lösungen'];
 ?>
 <div class="page-head"><div class="grow"><h1>Anleitung</h1><p class="sub">So funktioniert die Lohn-App – Schritt für Schritt. Die Bilder zeigen Beispieldaten.</p></div>
   <button class="btn noprint" data-print><?= icon('print') ?> Drucken</button></div>
@@ -160,6 +160,14 @@ $toc = ['start' => 'Überblick und Anmeldung', 'setup' => 'Einstellungen einrich
 <p>Unter Einstellungen → <b>Absenzen</b> legt ihr fest, wie viel Lohn bei Krankheit und Unfall bezahlt wird: mit oder ohne Krankentaggeldversicherung (Wartefrist, Lohn-%), Skala (Zürcher, Berner, Basler), Anspruch ab Beginn oder nach 3 Monaten, Unfall (Unfalltag + 2 Tage, danach Versicherung oder Weiterzahlung). «Empfehlung Kanton Zürich übernehmen» setzt die Werte nach NAV Zürich und OR.</p>
 <p>Bei jeder Person lassen sich diese Werte unter <b>Lohn &amp; Zeiten → Absenzen</b> abweichend festlegen (leer = wie Arbeitgeber). Beim Erfassen einer Absenz schlägt die App das Lohn-% vor – nach Tag der Absenz, Wartefrist und den bereits bezogenen Tagen im Dienstjahr. Im Monat könnt ihr es überschreiben.</p>
 <p>Unter Einstellungen → <b>Sozialversicherungen</b> zeigt «Richtwerte und Prüfung» die aktuellen Sätze und Grenzen (AHV, ALV, Steuer, vereinfachtes Verfahren, BVG, Mindestlohn) und prüft eure Einstellungen und Personen dagegen, auch fürs nächste Jahr. Die Kategorie für den Mindestlohn steht bei der Person.</p>
+</section>
+
+<section class="card" id="verfahren">
+<h2>Vereinfachtes oder ordentliches Verfahren</h2>
+<p>Unter Einstellungen → <b>Sozialversicherungen</b> → «Sätze über die Zeit» wählt ihr das <b>Abrechnungsverfahren</b>. Gewechselt wird jeweils auf den 1. Januar – dafür einen neuen Zeitraum ab Januar anlegen.</p>
+<ul><li><b>Vereinfacht</b>: Die SVA rechnet AHV und den Steuerabzug (5 %) einmal im Jahr ab. Möglich bis zur Lohngrenze pro Person und für alle zusammen (siehe Richtwerte).</li>
+<li><b>Ordentlich</b>: Kein Steuerabzug auf der Lohnabrechnung – die Angestellten versteuern den Lohn mit dem Lohnausweis. Die SVA stellt während des Jahres Akontorechnungen. Diese erfasst ihr auf der Seite <b>Jahr</b> in der Karte «SVA Zürich»; dort steht dann die erwartete Nachzahlung oder Gutschrift. Statt des Formulars mit Steuerabzug gibt es eine <b>Lohnbescheinigung</b> als PDF, und das AHVeasy-Register lässt die Steuerfelder weg.</li></ul>
+<p>Nicht berechnet werden die <b>Quellensteuer</b> (für Angestellte ohne Niederlassungsbewilligung C) und das <b>BVG</b> (Pensionskasse ab der Eintrittsschwelle). Braucht ihr eines davon, rechnet die Löhne mit einer anderen Software ab.</p>
 </section>
 
 <section class="card" id="spesen">

@@ -28,7 +28,7 @@ return [
 
     'rate_hour'  => ['35.00', 'Stundenlohn brutto (ohne Ferien)', 'Lohn & Abzüge', 'money'],
     'pct_vac'    => ['10.64', 'Ferienzuschlag %', 'Lohn & Abzüge', 'pct', '8.33 = 4 Wo., 10.64 = 5 Wo., 13.04 = 6 Wo.'],
-    'pct_tax'    => ['5.00', 'Steuerabzug vereinfachtes Verfahren %', 'Lohn & Abzüge', 'pct', '0 = kein Abzug'],
+    'pct_tax'    => ['5.00', 'Steuerabzug vereinfachtes Verfahren %', 'Lohn & Abzüge', 'pct', '0 = kein Abzug. Im ordentlichen Verfahren wird nichts abgezogen.'],
     'pct_hol'    => ['0.00', 'Feiertagszuschlag %', 'Lohn & Abzüge', 'pct', 'Nur nötig ab durchschn. 5 Std./Woche (NAV): pro bezahltem Feiertag ca. 0.39 %, leer/0 = keiner'],
     'pct_nbu'    => ['0.00', 'NBU Arbeitnehmer %', 'Lohn & Abzüge', 'pct', 'Erst ab 8 Std./Woche nötig'],
     'emp_nav_cat' => ['ungelernt', 'Kategorie Mindestlohn (NAV Hauswirtschaft)', 'Lohn & Abzüge', 'select:ungelernt|ungelernt, mind. 4 Jahre Erfahrung|gelernt mit EFZ|gelernt mit EBA', 'Für die Prüfung des Mindestlohns'],
