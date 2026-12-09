@@ -103,7 +103,9 @@ function contract_pdf(array $e): string
         $ded[] = ['ALV', $s['pct_alv']];
     }
     if ((float)$e['pct_nbu'] > 0) $ded[] = ['Nichtberufsunfall (NBU)', $e['pct_nbu']];
-    if ((float)$e['pct_tax'] > 0) $ded[] = ['Steuerabzug (vereinfachtes Verfahren)', $e['pct_tax']];
+    $ord = sva_ordinary((int)date('Y'), (int)date('n'));
+    $taxP = $ord ? 0.0 : (float)$e['pct_tax'];
+    if ($taxP > 0) $ded[] = ['Steuerabzug (vereinfachtes Verfahren)', $e['pct_tax']];
     $need(20 + 6 * (count($ded) + 4));
     $col = function (string $a, string $b, ?float $v, bool $bold = false) use ($p, &$yy, $L) {
         $p->font($bold ? 'B' : '', 10);
@@ -123,7 +125,8 @@ function contract_pdf(array $e): string
     $col('Stundenlohn netto', '', round($net, 2), true);
     $yy += 2;
     $para('Die Abzüge sind beispielhaft für eine Stunde berechnet; die Lohnabrechnung kann aufgrund von Rundungen leicht abweichen. Die Höhe der Abzüge richtet sich nach den jeweils gültigen Beitragssätzen. '
-        . 'Die Sozialversicherungsbeiträge' . ((float)$e['pct_tax'] > 0 ? ' und der Steuerabzug werden' : ' werden') . ' im vereinfachten Abrechnungsverfahren mit der SVA Zürich abgerechnet.');
+        . ($ord ? 'Die Sozialversicherungsbeiträge werden im ordentlichen Verfahren mit der SVA Zürich abgerechnet. Es wird keine Steuer abgezogen; der Lohn wird mit dem Lohnausweis in der eigenen Steuererklärung deklariert.'
+                : 'Die Sozialversicherungsbeiträge' . ($taxP > 0 ? ' und der Steuerabzug werden' : ' werden') . ' im vereinfachten Abrechnungsverfahren mit der SVA Zürich abgerechnet.'));
     $para('Der Lohn wird jeweils Ende Monat auf das Konto ' . ($e['emp_iban'] ? iban_fmt($e['emp_iban']) : '______________________') . ' überwiesen; mit jeder Zahlung wird eine Lohnabrechnung abgegeben. Es wird kein 13. Monatslohn ausbezahlt.'
         . ((float)$e['spesen_per_visit'] > 0 ? ' Zusätzlich wird pro Einsatz eine Spesenpauschale von CHF ' . number_format((float)$e['spesen_per_visit'], 2, '.', '') . ' vergütet.' : '')
         . ($e['spesen_emp_allowed'] === '1' ? ' Auslagen (z. B. Putzmittel) werden gegen Quittung zurückerstattet.' : ''));

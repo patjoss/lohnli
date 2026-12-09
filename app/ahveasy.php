@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/pdf_style.php';
 
 /**
- * Werte für die Lohndeklaration in AHVeasy (SVA Zürich, vereinfachtes Verfahren),
+ * Werte für die Lohndeklaration in AHVeasy (SVA Zürich, vereinfachtes oder ordentliches Verfahren),
  * in der Reihenfolge und mit den Feldnamen der AHVeasy-Masken:
  * 1 Übersicht · 2 Mitarbeiterstamm · 3 Erfassung (Lohndaten) · 4 Rekapitulation · 5 Kontaktdaten.
  */
@@ -14,6 +14,7 @@ function ahveasy_data(int $y): array
     $u = current_user();
     $amt = fn(float $v) => number_format($v, 2, '.', '');
     $canton = strtoupper(trim((string)($s['employer_canton'] ?? '')) ?: 'ZH');
+    $ord = sva_ordinary($y);   // ordentlich: keine Steuerfelder
     $people = []; $warn = [];
     $tot = ['ahv' => 0.0, 'tax' => 0.0, 'alv' => 0.0, 'taxed' => 0.0];
     foreach (employees() as $e) {
@@ -56,7 +57,7 @@ function ahveasy_data(int $y): array
                 ['Beschäftigt von', fmt_date($from)],
                 ['Beschäftigt bis', fmt_date($to)],
                 ['AHV-pflichtiger Lohn (CHF)', $amt($ahv)],
-                ['Steuerpflichtiger Lohn (CHF)', $amt($t['gross'])],
+                ...($ord ? [] : [['Steuerpflichtiger Lohn (CHF)', $amt($t['gross'])]]),
                 ['ALV 1 (CHF)', $amt($alv)],
             ],
             'tax' => $t['tax'],
@@ -69,6 +70,7 @@ function ahveasy_data(int $y): array
     $fakZh = $canton === 'ZH';
     return [
         'year' => $y,
+        'ord' => $ord,
         'canton' => $canton,
         'member' => (string)$s['sva_member_no'],
         'warn' => $warn,
@@ -80,7 +82,7 @@ function ahveasy_data(int $y): array
         ],
         'recap' => [
             ['AHV', $amt($tot['ahv'])],
-            ['steuerpflichtig', $amt($tot['taxed'])],
+            ...($ord ? [] : [['steuerpflichtig', $amt($tot['taxed'])]]),
             ['FAK ' . ($fakZh ? 'ZH' : $canton), $amt($tot['ahv'])],
             ['FAK (andere)', '0.00'],
             ['ALV 1', $amt($tot['alv'])],
@@ -109,7 +111,7 @@ function ahveasy_pdf(int $y): string
         $p->addPage();
         if ($first) {
             $first = false;
-            return pdf_head($p, $s, 'AHVeasy', "Lohndeklaration $y", 'Werte zum Abtippen in AHVeasy (SVA Zürich) – in der Reihenfolge der Masken.',
+            return pdf_head($p, $s, 'AHVeasy', "Lohndeklaration $y", 'Werte zum Abtippen in AHVeasy (SVA Zürich, ' . ($d['ord'] ? 'ordentliches' : 'vereinfachtes') . ' Verfahren) – in der Reihenfolge der Masken.',
                 'Beträge ohne Tausendertrennzeichen, so wie sie eingegeben werden.', $d['warn'] ? ['vorläufig', 'amb'] : ['bereit', 'acc']);
         }
         pc($p, PC_ACC); $p->rect(0, 0, 210, 2.2, -1);

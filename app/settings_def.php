@@ -21,6 +21,7 @@ return [
     'uvg_customer'    => ['', 'UVG Kundennummer', 'Arbeitgeber', 'text'],
 
     // --- Sozialversicherungen (für alle gleich) -----------------------------
+    'sva_procedure' => ['vereinfacht', 'Abrechnungsverfahren AHV', 'Sozialversicherungen', 'select:vereinfacht|ordentlich', 'Vereinfacht: AHV und 5 % Steuer werden einmal im Jahr abgerechnet (nur bis zu den Lohngrenzen). Ordentlich: Akontorechnungen der SVA, kein Steuerabzug – die Angestellten versteuern den Lohn mit dem Lohnausweis. Wechsel jeweils auf den 1. Januar.'],
     'pct_ahv'    => ['5.30', 'AHV/IV/EO Arbeitnehmer %', 'Sozialversicherungen', 'pct'],
     'pct_alv'    => ['1.10', 'ALV Arbeitnehmer %', 'Sozialversicherungen', 'pct'],
     'pct_ag_ahv' => ['5.30', 'AHV/IV/EO Arbeitgeber %', 'Sozialversicherungen', 'pct'],

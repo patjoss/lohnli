@@ -542,7 +542,7 @@ if ($a === 'mail_preview') {
 if ($a === 'svapdf') {
     require_once __DIR__ . '/../app/pdf_form.php';
     header('Content-Type: application/pdf');
-    header("Content-Disposition: inline; filename=\"SVA_Lohndeklaration_$Y.pdf\"");
+    header('Content-Disposition: inline; filename="SVA_' . (sva_ordinary($Y) ? 'Lohnbescheinigung' : 'Lohndeklaration') . "_$Y.pdf\"");
     echo sva_pdf($Y);
     exit;
 }
@@ -731,9 +731,22 @@ if ($isPost && $a !== '') {
                 $k = "_exit_{$pid}_$key";
                 set_setting($k, setting($k) === '' ? date('c') : '');
                 redirect("?p=person&id=$pid#austritt");
+            case 'akonto_add':
+                $yy = (int)($_POST['y'] ?? $Y);
+                $on = (string)($_POST['paid_on'] ?? '');
+                $amt = round((float)str_replace(["'", '’', ','], ['', '', '.'], (string)($_POST['amount'] ?? '0')), 2);
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $on) || $amt <= 0) throw new RuntimeException('Datum und Betrag angeben.');
+                db()->prepare('INSERT INTO sva_akonto (year, paid_on, amount, note, created_at) VALUES (?,?,?,?,?)')->execute([$yy, $on, $amt, trim((string)($_POST['note'] ?? '')), date('c')]);
+                app_log("SVA-Akonto $yy: CHF " . chf($amt) . ' erfasst');
+                redirect("?p=year&y=$yy#akonto");
+            case 'akonto_del':
+                $yy = (int)($_POST['y'] ?? $Y);
+                db()->prepare('DELETE FROM sva_akonto WHERE id=? AND year=?')->execute([(int)($_POST['id'] ?? 0), $yy]);
+                app_log("SVA-Akonto $yy: Eintrag gelöscht");
+                redirect("?p=year&y=$yy#akonto");
             case 'close_toggle':
                 $key = (string)($_POST['key'] ?? '');
-                if (!in_array($key, ['sva', 'uvg', 'rates', 'backup', 'la_all'], true)) throw new RuntimeException('Unbekannter Punkt.');
+                if (!in_array($key, ['sva', 'uvg', 'rates', 'backup', 'la_all', 'akonto'], true)) throw new RuntimeException('Unbekannter Punkt.');
                 $yy = (int)($_POST['y'] ?? $Y);
                 $keys = $key === 'la_all' ? array_map(fn($e) => 'la_' . $e['id'], employees()) : [$key];
                 $on = setting("_close_{$yy}_{$keys[0]}") === '';

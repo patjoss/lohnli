@@ -2,6 +2,7 @@
 $y = $Y;
 $s = all_settings();
 $all = year_totals($y);
+$ord = sva_ordinary($y);
 $people = [];
 foreach ($EMPS as $x) { $t = year_totals($y, $x['id']); if ($t['count'] || $x['active']) $people[] = [$x, $t]; }
 page_head("Jahr $y", 'year');
@@ -69,18 +70,42 @@ page_head("Jahr $y", 'year');
 
 <div class="grid">
   <div class="card">
-    <div class="card-head"><h2>SVA Zürich – Lohndeklaration</h2></div>
+    <div class="card-head"><h2>SVA Zürich – Lohndeklaration</h2><span class="chip"><?= $ord ? 'ordentliches Verfahren' : 'vereinfachtes Verfahren' ?></span></div>
     <div class="doc-tiles" style="margin-bottom:14px">
       <a class="doc-tile" href="?a=ahveasypdf&y=<?= $y ?>" target="_blank"><?= icon('doc', 22) ?><b>Werte für AHVeasy</b><span>nur die einzutragenden Werte</span></a>
-      <a class="doc-tile" href="?a=svapdf&y=<?= $y ?>" target="_blank"><?= icon('doc', 22) ?><b>Formular ausgefüllt</b><span>«Lohndeklaration mit Steuerabzug»</span></a>
+      <?php if ($ord): ?><a class="doc-tile" href="?a=svapdf&y=<?= $y ?>" target="_blank"><?= icon('doc', 22) ?><b>Lohnbescheinigung</b><span>Löhne, Akonto und Saldo</span></a>
+      <?php else: ?><a class="doc-tile" href="?a=svapdf&y=<?= $y ?>" target="_blank"><?= icon('doc', 22) ?><b>Formular ausgefüllt</b><span>«Lohndeklaration mit Steuerabzug»</span></a><?php endif; ?>
     </div>
     <table class="small">
       <tr><td>Abrechnungs-Nr.</td><td class="r"><?= h($s['sva_member_no']) ?></td></tr>
       <?php foreach ($people as [$e, $t]) if ($t['count']): ?><tr><td><?= h(emp_last($e) . ' ' . emp_firstnames($e)) ?><div class="mut"><?= h($e['emp_ahv']) ?> · <?= $t['from'] ? sprintf('%02d–%02d', $t['from'], $t['to']) : '' ?></div></td><td class="r"><?= chf($t['gross']) ?></td></tr><?php endif; ?>
+      <?php if ($ord): $exp = sva_expected($all); $ak = sva_akonto_total($y); ?>
+      <tr class="tot"><td>AHV-/FAK-/ALV-pflichtig</td><td class="r"><?= chf($all['gross']) ?></td></tr>
+      <tr><td>Beiträge gemäss Abrechnungen ca.</td><td class="r"><?= chf($exp) ?></td></tr>
+      <tr><td>Akontobeiträge bezahlt</td><td class="r"><?= chf($ak) ?></td></tr>
+      <tr class="tot"><td><?= $exp >= $ak ? 'Nachzahlung ca.' : 'Gutschrift ca.' ?></td><td class="r"><?= chf(abs($exp - $ak)) ?></td></tr>
+      <?php else: ?>
       <tr class="tot"><td>AHV-/FAK-/ALV-/steuerpflichtig</td><td class="r"><?= chf($all['gross']) ?></td></tr>
       <tr><td>Steuerabzug total</td><td class="r"><?= chf($all['tax']) ?></td></tr>
-      <tr><td>Erwartete Rechnung ca.</td><td class="r"><?= chf($all['ahv'] + $all['alv'] + $all['ag']['ahv'] + $all['ag']['alv'] + $all['ag']['vk'] + $all['ag']['fak'] + $all['tax']) ?></td></tr>
+      <tr><td>Erwartete Rechnung ca.</td><td class="r"><?= chf(sva_expected($all)) ?></td></tr>
+      <?php endif; ?>
     </table>
+    <?php if ($ord): ?>
+    <h3 id="akonto">Akontobeiträge <?= $y ?></h3>
+    <p class="small mut">Bezahlte Akontorechnungen der SVA erfassen – daraus ergibt sich die erwartete Nachzahlung oder Gutschrift nach der Lohndeklaration.</p>
+    <?php $akRows = sva_akonto($y); if ($akRows): ?>
+    <table class="small">
+      <?php foreach ($akRows as $r): ?><tr><td><?= fmt_date($r['paid_on']) ?> <span class="mut"><?= h((string)$r['note']) ?></span></td><td class="r"><?= chf((float)$r['amount']) ?>
+        <form class="inline" method="post" data-confirm="Akontobeitrag löschen?"><?= hidden(['a' => 'akonto_del', 'id' => $r['id'], 'y' => $y]) ?><button class="btn sm ghost" title="Löschen"><?= icon('x', 14) ?></button></form></td></tr><?php endforeach; ?>
+    </table>
+    <?php endif; ?>
+    <form method="post" class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px"><?= hidden(['a' => 'akonto_add', 'y' => $y]) ?>
+      <div class="field" style="flex:0 1 150px"><label>Bezahlt am</label><input type="date" name="paid_on" required value="<?= date('Y') == $y ? date('Y-m-d') : "$y-12-31" ?>"></div>
+      <div class="field" style="flex:0 1 120px"><label>Betrag CHF</label><input type="number" name="amount" step="0.05" min="0" required></div>
+      <div class="field" style="flex:1 1 140px"><label>Bemerkung</label><input name="note" placeholder="z. B. 1. Quartal"></div>
+      <div class="field" style="flex:0 0 auto;align-self:flex-end"><button class="btn"><?= icon('plus') ?> Erfassen</button></div>
+    </form>
+    <?php endif; ?>
   </div>
   <div class="card">
     <div class="card-head"><h2>UVG <?= h($s['uvg_insurer']) ?></h2></div>

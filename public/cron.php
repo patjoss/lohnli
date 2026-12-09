@@ -69,7 +69,9 @@ if (setting('remind_year') === '1' && $m === 1 && $d === 5 && $adminMail) {
     once('year_' . ($y - 1), function () use ($y, $adminMail) {
         $ly = $y - 1;
         $t = year_totals($ly);
-        $rows = [['AHV-/UVG-Lohnsumme', 'CHF ' . chf($t['gross'])], ['Steuerabzug total', 'CHF ' . chf($t['tax'])]];
+        $rows = [['AHV-/UVG-Lohnsumme', 'CHF ' . chf($t['gross'])]];
+        if (sva_ordinary($ly)) { $ak = sva_akonto_total($ly); $rows[] = ['SVA-Beiträge ca. / Akonto bezahlt', 'CHF ' . chf(sva_expected($t)) . ' / ' . chf($ak)]; }
+        else $rows[] = ['Steuerabzug total', 'CHF ' . chf($t['tax'])];
         foreach (employees() as $e) {
             $te = year_totals($ly, $e['id']);
             if ($te['count']) $rows[] = ['Bruttolohn ' . emp_first($e), 'CHF ' . chf($te['gross'])];

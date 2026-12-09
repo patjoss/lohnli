@@ -28,6 +28,16 @@ function sv_reference(?int $y = null): array
     return $r + ['year' => 2026];
 }
 
+/**
+ * Ordentliches statt vereinfachtes Abrechnungsverfahren im Monat?
+ * Ohne Monat: für das ganze Jahr massgebend (Stand Dezember – gewechselt wird auf den 1. Januar).
+ */
+function sva_ordinary(?int $y = null, ?int $m = null): bool
+{
+    $y ??= (int)date('Y');
+    return (settings_at($y, $m ?? 12)['sva_procedure'] ?? 'vereinfacht') === 'ordentlich';
+}
+
 const NAV_CATS = ['ungelernt' => 'ungelernt', 'erfahren' => 'ungelernt, mind. 4 Jahre Erfahrung', 'efz' => 'gelernt mit EFZ', 'eba' => 'gelernt mit EBA'];
 
 /** Mindestlohn NAV Hauswirtschaft für die Kategorie der Person */
@@ -145,6 +155,8 @@ function sv_checks(int $y): array
     $cmp('AHV/IV/EO Arbeitgeber', $s['pct_ag_ahv'], $ref['ahv']);
     $cmp('ALV Arbeitnehmer', $s['pct_alv'], $ref['alv']);
     $cmp('ALV Arbeitgeber', $s['pct_ag_alv'], $ref['alv']);
+    $ord = sva_ordinary($y);
+    $out[] = ['info', 'Abrechnungsverfahren', $ord ? 'Ordentlich: SVA stellt Akontorechnungen, kein Steuerabzug.' : 'Vereinfacht: AHV und Steuerabzug einmal jährlich mit der SVA.'];
     $total = 0.0;
     foreach (employees() as $e) {
         if (!$e['active']) continue;
@@ -155,10 +167,11 @@ function sv_checks(int $y): array
         $min = nav_min_for($ee, $y);
         $rate = (float)$ee['rate_hour'];
         $out[] = [$rate >= $min ? 'ok' : 'warn', emp_first($e) . ': Mindestlohn NAV Hauswirtschaft', sprintf('CHF %.2f/Std. – Minimum %s CHF %.2f (ohne Ferien-/Feiertagszuschlag, ab durchschnittlich 5 Std./Woche)', $rate, $ee['emp_nav_cat'] ?: 'ungelernt', $min)];
-        if ((float)$ee['pct_tax'] > 0) $out[] = [abs((float)$ee['pct_tax'] - $ref['tax_va']) < 0.001 ? 'ok' : 'warn', emp_first($e) . ': Steuerabzug vereinfachtes Verfahren', sprintf('%.2f %% (Richtwert %.2f %%)', $ee['pct_tax'], $ref['tax_va'])];
+        if (!$ord && (float)$ee['pct_tax'] > 0) $out[] = [abs((float)$ee['pct_tax'] - $ref['tax_va']) < 0.001 ? 'ok' : 'warn', emp_first($e) . ': Steuerabzug vereinfachtes Verfahren', sprintf('%.2f %% (Richtwert %.2f %%)', $ee['pct_tax'], $ref['tax_va'])];
         if ($gross > 0) {
             $proj = $t['count'] ? $gross / $t['count'] * 12 : $gross;
-            $out[] = [$proj <= $ref['va_single'] ? 'ok' : 'warn', emp_first($e) . ': Grenze vereinfachtes Verfahren / BVG', sprintf('Jahreslohn %d bisher CHF %s (hochgerechnet CHF %s) – Grenze CHF %s. Darüber: kein vereinfachtes Verfahren mehr, BVG-Pflicht.', $y, chf($gross), chf($proj), chf($ref['va_single']))];
+            if ($ord) $out[] = [$proj <= $ref['bvg'] ? 'ok' : 'warn', emp_first($e) . ': BVG-Eintrittsschwelle', sprintf('Jahreslohn %d bisher CHF %s (hochgerechnet CHF %s) – Schwelle CHF %s. Darüber: BVG-Pflicht (Pensionskasse, wird von Lohnli nicht berechnet).', $y, chf($gross), chf($proj), chf($ref['bvg']))];
+            else $out[] = [$proj <= $ref['va_single'] ? 'ok' : 'warn', emp_first($e) . ': Grenze vereinfachtes Verfahren / BVG', sprintf('Jahreslohn %d bisher CHF %s (hochgerechnet CHF %s) – Grenze CHF %s. Darüber: kein vereinfachtes Verfahren mehr, BVG-Pflicht.', $y, chf($gross), chf($proj), chf($ref['va_single']))];
         }
         if (!empty($ee['emp_birth'])) {
             $age = (int)(new DateTimeImmutable($ee['emp_birth']))->diff(new DateTimeImmutable("$y-12-31"))->y;
@@ -167,6 +180,26 @@ function sv_checks(int $y): array
             if ($age >= $refAge) $out[] = ['info', emp_first($e) . ': Referenzalter erreicht', sprintf('Freibetrag CHF %s pro Jahr; ALV entfällt. Bitte AHV/ALV-Einstellung prüfen.', chf($ref['rentner']))];
         }
     }
-    $out[] = [$total <= $ref['va_total'] ? 'ok' : 'warn', 'Lohnsumme vereinfachtes Verfahren', sprintf('Alle Personen %d: CHF %s – Grenze CHF %s', $y, chf($total), chf($ref['va_total']))];
+    if ($ord) $out[] = ['info', 'Lohnsumme', sprintf('Alle Personen %d: CHF %s. Bis CHF %s wäre auch das vereinfachte Verfahren möglich.', $y, chf($total), chf($ref['va_total']))];
+    else $out[] = [$total <= $ref['va_total'] ? 'ok' : 'warn', 'Lohnsumme vereinfachtes Verfahren', sprintf('Alle Personen %d: CHF %s – Grenze CHF %s', $y, chf($total), chf($ref['va_total']))];
     return $out;
+}
+
+/** Akontobeiträge an die SVA (ordentliches Verfahren) für ein Jahr */
+function sva_akonto(int $y): array
+{
+    $st = db()->prepare('SELECT * FROM sva_akonto WHERE year=? ORDER BY paid_on, id');
+    $st->execute([$y]);
+    return $st->fetchAll();
+}
+
+function sva_akonto_total(int $y): float
+{
+    return round(array_sum(array_map(fn($r) => (float)$r['amount'], sva_akonto($y))), 2);
+}
+
+/** Erwartete SVA-Rechnung aus den Jahressummen: AHV/ALV beider Seiten, Verwaltungskosten, FAK und Steuerabzug */
+function sva_expected(array $t): float
+{
+    return round($t['ahv'] + $t['alv'] + $t['ag']['ahv'] + $t['ag']['alv'] + $t['ag']['vk'] + $t['ag']['fak'] + $t['tax'], 2);
 }

@@ -26,13 +26,16 @@ function year_close_items(int $y): array
     $backupOk = $bRes === 'ok' && $bAt >= ($y + 1) . '-01-01';
     $man = fn(string $k) => setting("_close_{$y}_$k");
     $next = $y + 1;
-    return [
+    $ord = sva_ordinary($y);
+    $items = [
         ['months', "Alle Monate $y abgerechnet", $open ? 'Offen: ' . implode(', ', $open) : 'Alle Monate mit Stunden haben eine Abrechnung.', !$open, false, "?p=list"],
         ['la', "Lohnausweise $y an die Mitarbeitenden", $laMissing ? 'Noch nicht versendet: ' . implode(', ', $laMissing) . ' (per Mail oder ausgedruckt – dann hier abhaken)' : 'Versendet oder abgehakt.', !$laMissing, (bool)$laMissing, "?p=year&y=$y"],
         ['sva', "SVA: Lohndeklaration $y in AHVeasy eingereicht", 'Werte stehen unten in «AHVeasy – Werte zum Eintragen». Frist: 30. Januar ' . $next . '.', $man('sva') !== '', true, "?p=year&y=$y#ahveasy"],
+        ...($ord ? [['akonto', "SVA: Akontobeiträge $next geprüft", 'Ändert sich die Lohnsumme deutlich, der SVA melden – sonst gibt es nach der Lohndeklaration eine grosse Nachzahlung. Bezahlte Akonti unter «SVA Zürich» erfassen.', $man('akonto') !== '', true, "?p=year&y=$y#akonto"]] : []),
         ['uvg', 'UVG: Lohnsumme an ' . (setting('uvg_insurer') ?: 'die Unfallversicherung') . ' gemeldet', 'UVG-Lohnsumme siehe Karte «UVG» unten.', $man('uvg') !== '', true, "?p=year&y=$y"],
         ['rates', "Beitragssätze und Löhne für $next geprüft", "Neue Sätze oder Löhne ab 1. Januar $next unter «Sätze über die Zeit» bzw. bei der Person erfassen.", $man('rates') !== '', true, '?p=settings&tab=Sozialversicherungen#saetze'],
         ['backup', 'Backup nach Jahresabschluss', $backupOk ? 'Letztes Backup ' . date('d.m.Y', strtotime($bAt)) . '.' : 'Nach dem Abschluss ein Backup senden oder herunterladen.', $backupOk || $man('backup') !== '', !$backupOk, '?p=settings&tab=system'],
     ];
+    return $items;
 }
 

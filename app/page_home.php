@@ -18,7 +18,7 @@ foreach (db()->query("SELECT p.*, e.data FROM payslips p JOIN employees e ON e.i
 if ($openPrev) $todo[] = [MONTHS_DE[$pm] . " $py ist noch nicht abgerechnet: " . implode(', ', array_map('emp_first', $openPrev)) . '.', '?p=month&e=' . $openPrev[0]['id'] . "&y=$py&m=$pm"];
 if ($unpaid) $todo[] = [count($unpaid) . ' Abrechnung(en) ohne Zahlungsdatei.', '?a=pain&ids=' . implode(',', $unpaid)];
 $limit = (float)sv_reference($y)['va_total'];
-if ($yt['gross'] > 0.8 * $limit) $todo[] = ['Lohnsumme ' . $y . ' nähert sich der Grenze des vereinfachten Verfahrens (CHF ' . chf($limit) . ').', '?p=settings&tab=Sozialversicherungen#richtwerte'];
+if (!sva_ordinary($y) && $yt['gross'] > 0.8 * $limit) $todo[] = ['Lohnsumme ' . $y . ' nähert sich der Grenze des vereinfachten Verfahrens (CHF ' . chf($limit) . ').', '?p=settings&tab=Sozialversicherungen#richtwerte'];
 
 page_head('Übersicht', 'home');
 ?>

@@ -120,7 +120,7 @@ function payslip_pdf(array $d, array $row): string
         pdf_table($p, $yy, [[dt('Datum'), 34, 'L'], [dt('Art'), 50, 'L'], [dt('Std.'), 18, 'R'], [dt('Lohn'), 68, 'L']], $rows, ['size' => 8.2, 'rowh' => 5.8, 'mutCol' => 3, 'onBreak' => $brk]);
     }
 
-    pdf_foot($p, dt('fuss_nr', ['nr' => $er['sva_member_no']]));
+    pdf_foot($p, dt(($d['proc'] ?? 'v') === 'o' ? 'fuss_nr_o' : 'fuss_nr', ['nr' => $er['sva_member_no']]));
     return $p->output();
 }
 
@@ -193,8 +193,15 @@ function year_pdf(int $y): string
     $sva = [];
     foreach ($people as [$e, $t]) $sva[] = [emp_first($e) . ' (' . $e['emp_ahv'] . ')', 'CHF ' . pdf_num($t['gross'])];
     $sva[] = ['AHV-/ALV-pflichtige Lohnsumme', 'CHF ' . pdf_num($all['gross']), true];
-    $sva[] = ['Abgezogener Steuerabzug', 'CHF ' . pdf_num($all['tax'])];
-    $sva[] = ['Erwartete SVA-Rechnung ca.', 'CHF ' . pdf_num($all['ahv'] + $all['alv'] + $all['ag']['ahv'] + $all['ag']['alv'] + $all['ag']['vk'] + $all['ag']['fak'] + $all['tax'])];
+    if (sva_ordinary($y)) {
+        $ak = sva_akonto_total($y);
+        $sva[] = ['Beiträge gemäss Abrechnungen ca.', 'CHF ' . pdf_num(sva_expected($all))];
+        $sva[] = ['Bezahlte Akontobeiträge', 'CHF ' . pdf_num($ak)];
+        $sva[] = [sva_expected($all) >= $ak ? 'Nachzahlung ca.' : 'Gutschrift ca.', 'CHF ' . pdf_num(abs(sva_expected($all) - $ak))];
+    } else {
+        $sva[] = ['Abgezogener Steuerabzug', 'CHF ' . pdf_num($all['tax'])];
+        $sva[] = ['Erwartete SVA-Rechnung ca.', 'CHF ' . pdf_num(sva_expected($all))];
+    }
     $uvg = [
         ['Vertrag', (string)$s['uvg_contract']],
         ['Kunde', (string)$s['uvg_customer']],

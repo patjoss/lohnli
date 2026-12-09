@@ -145,6 +145,7 @@ function dt(string $de, array $vars = []): string
         'spesen_note' => 'Spesen sind nicht AHV-pflichtig und werden mit dem Lohn des jeweiligen Monats ausbezahlt (Lohnausweis Ziffer 13.1.2).',
         'beleg_pdf' => 'Dieser Beleg liegt als {ext}-Datei vor und kann nicht eingebettet werden. Er ist in der App abrufbar: {name}',
         'fuss_nr' => 'Sozialversicherungen und Steuerabzug abgerechnet im vereinfachten Abrechnungsverfahren, SVA Zürich, Mitglied-Nr. {nr}.',
+        'fuss_nr_o' => 'Sozialversicherungsbeiträge abgerechnet mit der SVA Zürich, Mitglied-Nr. {nr}.',
     ];
     $l = doc_lang_cur();
     if ($l === 'de') $s = $DE[$de] ?? $de;
