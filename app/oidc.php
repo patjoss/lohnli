@@ -16,13 +16,13 @@ function oidc_enabled(): bool
 
 function oidc_redirect_uri(): string { return base_url() . '/index.php?a=oidc_cb'; }
 
-function http_req(string $method, string $url, ?array $form = null): array
+function http_req(string $method, string $url, ?array $form = null, array $headers = []): array
 {
     $body = $form !== null ? http_build_query($form) : null;
+    $headers = array_merge(['Accept: application/json'], $body !== null ? ['Content-Type: application/x-www-form-urlencoded'] : [], $headers);
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'] + ($body !== null ? [1 => 'Content-Type: application/x-www-form-urlencoded'] : [])]);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => true, CURLOPT_HTTPHEADER => $headers]);
         if ($method === 'POST') { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, (string)$body); }
         $res = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -30,7 +30,7 @@ function http_req(string $method, string $url, ?array $form = null): array
         if ($res === false) throw new RuntimeException('Verbindung zum Anmeldedienst fehlgeschlagen: ' . $err);
     } else {
         $ctx = stream_context_create(['http' => ['method' => $method, 'timeout' => 15, 'ignore_errors' => true,
-            'header' => "Accept: application/json\r\n" . ($body !== null ? "Content-Type: application/x-www-form-urlencoded\r\n" : ''), 'content' => (string)$body]]);
+            'header' => implode("\r\n", $headers) . "\r\n", 'content' => (string)$body]]);
         $res = @file_get_contents($url, false, $ctx);
         if ($res === false) throw new RuntimeException('Verbindung zum Anmeldedienst fehlgeschlagen.');
         $code = (int)(preg_match('#HTTP/\S+\s+(\d+)#', $http_response_header[0] ?? '', $m) ? $m[1] : 0);
@@ -83,12 +83,19 @@ function oidc_callback(): int
     if (($claims['nonce'] ?? '') !== $sess['nonce']) throw new RuntimeException('Ungültiger Anmeldeversuch (nonce).');
 
     $email = strtolower(trim((string)($claims['email'] ?? '')));
-    if ($email === '' && !empty($tok['access_token']) && !empty($d['userinfo_endpoint'])) {
-        // Fallback: E-Mail über userinfo
-        $ctx = stream_context_create(['http' => ['header' => 'Authorization: Bearer ' . $tok['access_token'] . "\r\n", 'timeout' => 10]]);
-        $ui = json_decode((string)@file_get_contents($d['userinfo_endpoint'], false, $ctx), true) ?: [];
-        $email = strtolower(trim((string)($ui['email'] ?? '')));
-    }
+    // Fallback für fehlende Angaben im ID-Token: userinfo (höchstens einmal abrufen)
+    $ui = null;
+    $userinfo = function () use (&$ui, $tok, $d): array {
+        if ($ui === null) {
+            $ui = [];
+            if (!empty($tok['access_token']) && !empty($d['userinfo_endpoint'])) {
+                try { [$c, $j] = http_req('GET', $d['userinfo_endpoint'], null, ['Authorization: Bearer ' . $tok['access_token']]); if ($c === 200) $ui = $j; }
+                catch (Throwable) {}
+            }
+        }
+        return $ui;
+    };
+    if ($email === '') $email = strtolower(trim((string)($userinfo()['email'] ?? '')));
     // Authentik meldet «email_verified» standardmässig als false. Ist eine berechtigte Gruppe
     // gesetzt, entscheidet die Gruppenmitgliedschaft; sonst muss die E-Mail bestätigt sein.
     if (trim(setting('oidc_group')) === '' && isset($claims['email_verified']) && $claims['email_verified'] === false)
@@ -99,11 +106,7 @@ function oidc_callback(): int
     $need = trim(setting('oidc_group'));
     if ($need !== '') {
         $groups = $claims['groups'] ?? null;
-        if (!is_array($groups) && !empty($tok['access_token']) && !empty($d['userinfo_endpoint'])) {
-            $ctx = stream_context_create(['http' => ['header' => 'Authorization: Bearer ' . $tok['access_token'] . "\r\n", 'timeout' => 10]]);
-            $ui = json_decode((string)@file_get_contents($d['userinfo_endpoint'], false, $ctx), true) ?: [];
-            $groups = $ui['groups'] ?? null;
-        }
+        if (!is_array($groups)) $groups = $userinfo()['groups'] ?? null;
         if (!is_array($groups)) throw new RuntimeException('Der Anmeldedienst liefert keine Gruppen – bitte im Provider den Scope «profile» (mit groups) zuweisen.');
         $norm = array_map(fn($g) => mb_strtolower(trim((string)(is_array($g) ? ($g['name'] ?? '') : $g))), $groups);
         if (!in_array(mb_strtolower($need), $norm, true)) {
@@ -147,26 +150,26 @@ function oidc_verify_jwt(string $jwt, array $disc): array
     $alg = $head['alg'] ?? '';
     if (!in_array($alg, ['RS256', 'ES256'], true)) throw new RuntimeException("Signaturverfahren $alg nicht unterstützt (bitte RS256 oder ES256 im Anmeldedienst wählen).");
 
-    $keys = json_decode(setting('_oidc_jwks'), true);
-    $find = function ($keys) use ($head) {
-        foreach ($keys['keys'] ?? [] as $k) if (!isset($head['kid']) || ($k['kid'] ?? null) === $head['kid']) return $k;
-        return null;
-    };
-    $jwk = is_array($keys) ? $find($keys) : null;
-    if (!$jwk) {
-        [$c, $keys] = http_req('GET', $disc['jwks_uri']);
-        if ($c !== 200) throw new RuntimeException('Signaturschlüssel (JWKS) nicht abrufbar.');
-        set_setting('_oidc_jwks', json_encode($keys));
-        $jwk = $find($keys);
-    }
-    if (!$jwk) throw new RuntimeException('Passender Signaturschlüssel nicht gefunden.');
-    $pem = jwk_to_pem($jwk);
     if ($alg === 'ES256') {
         // JWS-Signatur (r||s) in DER umwandeln
         if (strlen($sig) !== 64) throw new RuntimeException('ES256-Signatur ungültig.');
         $sig = der(0x30, der_uint(substr($sig, 0, 32)) . der_uint(substr($sig, 32)));
     }
-    if (openssl_verify($parts[0] . '.' . $parts[1], $sig, $pem, OPENSSL_ALGO_SHA256) !== 1) throw new RuntimeException('Signatur des ID-Tokens ungültig.');
+    // Zwischengespeicherte Schlüssel gehören zur jwks_uri. Hat der Anmeldedienst den Schlüssel
+    // gewechselt (neuer Signing Key, neue Application/Issuer), werden sie einmal neu geladen.
+    $verified = false;
+    $hadCache = oidc_jwks_cached($disc['jwks_uri']) !== null;
+    foreach ([false, true] as $fresh) {
+        $keys = oidc_jwks($disc['jwks_uri'], $fresh);
+        foreach ($keys['keys'] ?? [] as $k) {
+            if (isset($head['kid']) && ($k['kid'] ?? null) !== $head['kid']) continue;
+            if (isset($k['use']) && $k['use'] !== 'sig') continue;
+            try { $pem = jwk_to_pem($k); } catch (Throwable) { continue; }
+            if (openssl_verify($parts[0] . '.' . $parts[1], $sig, $pem, OPENSSL_ALGO_SHA256) === 1) { $verified = true; break 2; }
+        }
+        if ($fresh || !$hadCache) break;
+    }
+    if (!$verified) throw new RuntimeException('Signatur des ID-Tokens ungültig (kein passender Signaturschlüssel).');
 
     $iss = rtrim((string)($claims['iss'] ?? ''), '/');
     if ($iss !== rtrim((string)$disc['issuer'], '/')) throw new RuntimeException('Aussteller (iss) stimmt nicht.');
@@ -175,6 +178,23 @@ function oidc_verify_jwt(string $jwt, array $disc): array
     if (($claims['exp'] ?? 0) < time() - 60) throw new RuntimeException('Token abgelaufen.');
     if (empty($claims['sub'])) throw new RuntimeException('Token ohne Benutzerkennung (sub).');
     return $claims;
+}
+
+/** Signaturschlüssel des Anbieters; $fresh = neu laden statt Zwischenspeicher */
+function oidc_jwks(string $uri, bool $fresh = false): array
+{
+    if (!$fresh && ($c = oidc_jwks_cached($uri)) !== null) return $c;
+    [$code, $keys] = http_req('GET', $uri);
+    if ($code !== 200 || !isset($keys['keys'])) throw new RuntimeException('Signaturschlüssel (JWKS) nicht abrufbar.');
+    set_setting('_oidc_jwks', json_encode(['_uri' => $uri, 'keys' => $keys['keys']]));
+    return $keys;
+}
+
+function oidc_jwks_cached(string $uri): ?array
+{
+    $c = json_decode(setting('_oidc_jwks'), true);
+    // Ältere Einträge ohne «_uri» stammen evtl. von einem früheren Anbieter → nicht verwenden
+    return is_array($c) && ($c['_uri'] ?? '') === $uri && !empty($c['keys']) ? $c : null;
 }
 
 function jwk_to_pem(array $k): string

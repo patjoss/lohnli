@@ -412,6 +412,7 @@ if ($a === 'pain') {
 if ($a === 'oidc_test') {
     try {
         set_setting('_oidc_disc', '');
+        set_setting('_oidc_jwks', '');
         $d = oidc_discovery();
         [$c, $k] = http_req('GET', $d['jwks_uri']);
         flash('Verbindung OK: ' . $d['issuer'] . ' · ' . count($k['keys'] ?? []) . ' Signaturschlüssel gefunden. Jetzt abmelden und «' . setting('oidc_label') . '» testen.');

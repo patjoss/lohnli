@@ -718,6 +718,27 @@ function config_save_base_url(): void
     if (@file_put_contents($f, $s) !== false) $CONFIG['base_url'] = $u;
 }
 
+/**
+ * Läuft der Cronjob noch? null = alles in Ordnung (oder frische Installation),
+ * sonst ['last' => letzter erfolgreicher Lauf oder '', 'error' => letzte Fehlermeldung oder ''].
+ */
+const CRON_MAX_GAP = 12 * 3600;
+function cron_problem(?int $now = null): ?array
+{
+    $now ??= time();
+    $last = setting('_cron_last');
+    $lastTs = $last !== '' ? (int)strtotime($last) : 0;
+    if ($lastTs > $now - CRON_MAX_GAP) return null;
+    if ($lastTs === 0) {
+        // Noch nie gelaufen: erst melden, wenn die Installation älter als 12 Stunden ist
+        $since = (string)db()->query('SELECT MIN(created_at) FROM users')->fetchColumn();
+        if ($since === '' || (int)strtotime($since) > $now - CRON_MAX_GAP) return null;
+    }
+    [$errAt, $err] = array_pad(explode('|', setting('_cron_error'), 2), 2, '');
+    if ($err !== '' && (int)strtotime($errAt) < $lastTs) $err = '';
+    return ['last' => $last, 'error' => $err];
+}
+
 function cron_key(): string
 {
     $k = setting('_cron_key');

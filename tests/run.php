@@ -84,6 +84,48 @@ backup_restore($evil, '');
 $ok(!is_file(dirname(DATA_DIR) . '/boese.php') && !is_file(dirname(DATA_DIR) . '/boese2.php') && !is_file(DATA_DIR . '/boese2.php'), 'keine Dateien ausserhalb von data');
 @unlink($zipPath);
 
+echo "Cronjob-Überwachung\n";
+$now = time();
+set_setting('_cron_last', ''); set_setting('_cron_error', '');
+db()->exec('DELETE FROM users');
+$ok(cron_problem($now) === null, 'ohne Konten (Ersteinrichtung) kein Hinweis');
+db()->prepare('INSERT INTO users (name, email, created_at) VALUES (?,?,?)')->execute(['T', 't@example.ch', date('c', $now - 3600)]);
+$ok(cron_problem($now) === null, 'frische Installation: noch kein Hinweis');
+db()->exec("UPDATE users SET created_at='" . date('c', $now - 13 * 3600) . "'");
+$ok(cron_problem($now) !== null && cron_problem($now)['last'] === '', 'nie gelaufen nach 12 Std. gemeldet');
+set_setting('_cron_last', date('c', $now - 11 * 3600));
+$ok(cron_problem($now) === null, 'Lauf vor 11 Std.: in Ordnung');
+set_setting('_cron_last', date('c', $now - 13 * 3600));
+$ok(cron_problem($now) !== null, 'Lauf vor 13 Std.: Hinweis');
+set_setting('_cron_error', date('c', $now - 600) . '|RuntimeException: SMTP');
+$ok((cron_problem($now)['error'] ?? '') === 'RuntimeException: SMTP', 'Fehler des letzten Versuchs angezeigt');
+set_setting('_cron_error', date('c', $now - 20 * 3600) . '|alt');
+$ok((cron_problem($now)['error'] ?? 'x') === '', 'Fehler vor dem letzten Lauf wird nicht angezeigt');
+set_setting('_cron_last', ''); set_setting('_cron_error', '');
+
+echo "OIDC\n";
+require_once APP_DIR . '/oidc.php';
+$sign = function (array $claims, $key, string $kid) {
+    $h = b64u_enc(json_encode(['alg' => 'RS256', 'kid' => $kid])) . '.' . b64u_enc(json_encode($claims));
+    openssl_sign($h, $sig, $key, OPENSSL_ALGO_SHA256);
+    return $h . '.' . b64u_enc($sig);
+};
+$jwk = function ($key, string $kid) { $d = openssl_pkey_get_details($key)['rsa']; return ['kty' => 'RSA', 'kid' => $kid, 'use' => 'sig', 'n' => b64u_enc($d['n']), 'e' => b64u_enc($d['e'])]; };
+$k1 = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+set_setting('oidc_client_id', 'lohn');
+$disc = ['issuer' => 'https://auth.example.ch/application/o/lohn/', 'jwks_uri' => 'http://127.0.0.1:9/jwks'];
+$claims = ['iss' => $disc['issuer'], 'aud' => 'lohn', 'sub' => 'abc', 'exp' => time() + 300, 'nonce' => 'n'];
+set_setting('_oidc_jwks', json_encode(['_uri' => $disc['jwks_uri'], 'keys' => [$jwk($k1, 'k1')]]));
+$ok((oidc_verify_jwt($sign($claims, $k1, 'k1'), $disc)['sub'] ?? '') === 'abc', 'ID-Token mit zwischengespeichertem Schlüssel geprüft');
+set_setting('_oidc_jwks', json_encode(['keys' => [$jwk($k1, 'k1')]]));
+$ok(oidc_jwks_cached($disc['jwks_uri']) === null, 'alter Zwischenspeicher (ohne Herkunft) wird nicht verwendet');
+set_setting('_oidc_jwks', json_encode(['_uri' => 'https://alt.example.ch/jwks', 'keys' => [$jwk($k1, 'k1')]]));
+$ok(oidc_jwks_cached($disc['jwks_uri']) === null, 'Schlüssel eines früheren Anbieters werden nicht verwendet');
+$k2 = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+set_setting('_oidc_jwks', json_encode(['_uri' => $disc['jwks_uri'], 'keys' => [$jwk($k2, 'k1')]]));
+$ok(str_contains($err(fn() => oidc_verify_jwt($sign($claims, $k1, 'k1'), $disc)), 'Verbindung zum Anmeldedienst'), 'falscher Schlüssel im Zwischenspeicher: neu laden statt ablehnen');
+set_setting('_oidc_jwks', '');
+
 echo "Übersetzungen\n";
 $de = array_keys(tr('de'));
 foreach (array_keys(LANGS) as $l) $ok(array_keys(tr($l)) == $de || !array_diff($de, array_keys(tr($l))), "Texte vollständig: $l");

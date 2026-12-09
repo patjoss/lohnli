@@ -16,6 +16,16 @@ if ($viaWeb) {
     header('Content-Type: text/plain; charset=utf-8');
 }
 
+// Bricht der Lauf ab, Fehler merken – er erscheint im roten Hinweis oben in der App
+set_exception_handler(function (Throwable $e) use ($viaWeb) {
+    $msg = get_class($e) . ': ' . $e->getMessage();
+    error_log('[lohn] Cronjob: ' . $msg . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    try { set_setting('_cron_error', date('c') . '|' . mb_substr($msg, 0, 300)); } catch (Throwable) {}
+    if ($viaWeb) http_response_code(500);
+    echo "FEHLER: $msg\n";
+    exit(1);
+});
+
 function once(string $flag, callable $fn): void
 {
     if (setting('_sent_' . $flag) !== '') return;
@@ -101,5 +111,6 @@ db()->exec("DELETE FROM settings WHERE key LIKE '\_fail\_%' ESCAPE '\' AND (valu
 setting('__reset');
 
 set_setting('_cron_last', date('c'));
+set_setting('_cron_error', '');
 set_setting('_cron_via', $viaWeb ? 'URL' : 'Skript (' . PHP_SAPI . ', PHP ' . PHP_VERSION . ')');
 echo "ok " . date('c') . "\n";
