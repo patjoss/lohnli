@@ -299,6 +299,7 @@ table.av td{padding:5px 8px}
 .copy{font:inherit;font-weight:600;font-variant-numeric:tabular-nums;background:#f1f5f9;border:1px solid transparent;border-radius:8px;padding:3px 9px;cursor:pointer;color:var(--ink);text-align:right}
 .copy:hover{border-color:var(--line,#cbd5e1);background:#fff}
 .copy.done{background:var(--ok-soft);color:var(--ok)}
+.flash.sys-alert{background:#dc2626;color:#fff;border-color:#b91c1c}.flash.sys-alert a{color:#fff;font-weight:600;text-decoration:underline;margin-left:4px}.flash.sys-alert .small{opacity:.9}
 .flash.warn{background:var(--warn-soft);color:#78350f;border-color:#fde68a}
 /* Lohnperioden */
 details.addbox{margin-top:12px;border:1px dashed var(--line,#cbd5e1);border-radius:12px;padding:10px 14px}

@@ -44,6 +44,15 @@ function page_head(string $title, string $active = '', bool $nav = true, string 
 </header>
 <?php endif; ?>
 <main class="main">
+<?php if ($u && $nav && ($cp = cron_problem())):
+  $gap = $cp['last'] !== '' ? time() - (int)strtotime($cp['last']) : 0;
+  $gapTxt = $gap >= 2 * 86400 ? floor($gap / 86400) . ' Tagen' : floor($gap / 3600) . ' Stunden'; ?>
+<div class="flash err sys-alert" role="alert"><?= icon('alert') ?><span><b>Der Cronjob läuft nicht.</b>
+  <?= $cp['last'] !== '' ? 'Letzter erfolgreicher Lauf vor ' . $gapTxt . ' (' . date('d.m.Y H:i', strtotime($cp['last'])) . ').' : 'Er ist noch nie gelaufen.' ?>
+  Erinnerungen und Backups werden so nicht verschickt.
+  <?php if ($cp['error'] !== ''): ?><br><span class="small">Letzter Versuch abgebrochen: <?= h($cp['error']) ?></span><?php endif; ?>
+  <a href="?p=settings&amp;tab=system">Cronjob prüfen</a></span></div>
+<?php endif; ?>
 <?php if ($f && $nav): ?><div class="flash <?= h(in_array($f[1], ['err', 'warn'], true) ? $f[1] : '') ?>"><?= icon($f[1] === 'ok' ? 'check' : 'alert') ?><span><?= h($f[0]) ?></span></div><?php endif;
 }
 
