@@ -60,5 +60,6 @@ return [
     'work_days'     => ['2', 'Übliche Arbeitstage', 'Arbeitszeiten', 'weekdays'],
     'work_start'    => ['08:30', 'Beginn', 'Arbeitszeiten', 'text'],
     'work_hours'    => ['3.00', 'Stunden pro Einsatz', 'Arbeitszeiten', 'number'],
+    'notify_admins' => ['', 'Mails bei ihren Erfassungen an', 'Mitteilungen', 'text', 'IDs der Admins, kommagetrennt; leer = alle Admins'],
     'emp_edit_days' => ['10', 'Rückwirkend (Tage)', 'Arbeitszeiten', 'number', 'So viele Tage zurück kann sie eigene Einträge erfassen oder ändern'],
 ];

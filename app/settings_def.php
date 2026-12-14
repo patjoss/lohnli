@@ -82,5 +82,5 @@ return [
     'backup_email'     => ['', 'An E-Mail', 'Backup', 'email', 'Leer = E-Mail des Arbeitgebers'],
     'backup_password'  => ['', 'Backup-Passwort', 'Backup', 'password', 'Verschlüsselt das ZIP (AES-256), mind. 8 Zeichen – gut aufbewahren, ohne Passwort lässt sich das Backup nicht öffnen'],
     'backup_files'     => ['1', 'Dokumente und Quittungen mitsichern', 'Backup', 'bool', 'Wird das Backup zu gross für eine Mail, kommt nur die Datenbank'],
-    'notify_on_entry'  => ['0', 'Mail an mich bei jeder Erfassung durch Mitarbeitende', 'Erinnerungen', 'bool'],
+    'notify_on_entry'  => ['0', 'Mail bei jeder Stundenerfassung durch Mitarbeitende', 'Erinnerungen', 'bool', 'An wen, stellst du pro Person ein (Personen › Stammdaten › Mails an Admins). Standard: alle Admins'],
 ];

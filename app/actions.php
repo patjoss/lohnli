@@ -61,6 +61,30 @@ function admin_emails(): array
     return $out;
 }
 
+/** Admins mit Mailadresse: [user_id => [email, Vorname]] */
+function admin_recipients(): array
+{
+    $out = [];
+    foreach (users() as $u) {
+        $to = strtolower(trim((string)$u['email']));
+        if ($to === '' || (!$u['pw_hash'] && !$u['oidc_sub'] && $u['invite_token'])) continue;
+        $out[(int)$u['id']] = [$to, explode(' ', (string)$u['name'])[0]];
+    }
+    return $out;
+}
+
+/** Wer Mails zu Erfassungen dieser Person erhält (Stunden, Spesen, Absenzen): [email => Vorname]. Keine Auswahl = alle Admins. */
+function emp_notify_emails(array $E): array
+{
+    $all = admin_recipients();
+    $sel = array_map('intval', array_filter(explode(',', (string)($E['notify_admins'] ?? ''))));
+    $pick = $sel ? array_intersect_key($all, array_flip($sel)) : [];
+    if (!$pick) $pick = $all;   // Auswahl leer oder alle Gewählten gelöscht → alle
+    $out = [];
+    foreach ($pick as [$to, $first]) $out[$to] = $first;
+    return $out;
+}
+
 /** Inhalt der Mail mit der Zahlungsdatei [Betreff, Mail-Optionen] – auch für die Vorschau */
 function pain_mail_content(array $row, array $e, string $first): array
 {
