@@ -143,6 +143,16 @@ set_setting('_oidc_jwks', json_encode(['_uri' => $disc['jwks_uri'], 'keys' => [$
 $ok(str_contains($err(fn() => oidc_verify_jwt($sign($claims, $k1, 'k1'), $disc)), 'Verbindung zum Anmeldedienst'), 'falscher Schlüssel im Zwischenspeicher: neu laden statt ablehnen');
 set_setting('_oidc_jwks', '');
 
+$jwkK1 = $jwk($k1, 'k1');
+set_setting('_oidc_jwks', json_encode(['_uri' => $disc['jwks_uri'], 'keys' => [$jwkK1]]));
+$forge = function (string $alg) use ($claims) { return b64u_enc(json_encode(['alg' => $alg, 'kid' => 'k1'])) . '.' . b64u_enc(json_encode($claims)) . '.' . b64u_enc(random_bytes(64)); };
+$rej = function (string $t) use ($disc) { try { oidc_verify_jwt($t, $disc); return false; } catch (Throwable) { return true; } };
+$ok($rej($forge('none')) && $rej($forge('HS256')) && $rej($forge('ES256')), 'Token mit «none», HS256 oder unpassendem Schlüsseltyp abgelehnt');
+$ok($rej($sign(array_merge($claims, ['aud' => 'andere-app']), $k1, 'k1')) && $rej($sign(array_merge($claims, ['iss' => 'https://evil.example/']), $k1, 'k1')) && $rej($sign(array_merge($claims, ['exp' => time() - 3600]), $k1, 'k1')), 'falsche App, falscher Aussteller oder abgelaufen abgelehnt');
+set_setting('oidc_issuer', 'http://auth.example.ch/'); set_setting('_oidc_disc', '');
+$m = ''; try { oidc_discovery(); } catch (Throwable $e) { $m = $e->getMessage(); }
+$ok(str_contains($m, 'https://'), 'Issuer ohne HTTPS abgelehnt');
+set_setting('oidc_issuer', '');
 echo "Zeiterfassung\n";
 $oid = save_employee(null, ['emp_name' => 'Overlap Test']);
 db()->prepare("INSERT INTO entries (date, time_from, time_to, pause_min, hours, expense, expense_note, note, created_at, employee_id, source) VALUES ('2026-12-14','09:00','12:00',0,3,0,'','',?,?,'emp')")->execute([date('c'), $oid]);

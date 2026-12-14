@@ -22,14 +22,14 @@ function http_req(string $method, string $url, ?array $form = null, array $heade
     $headers = array_merge(['Accept: application/json'], $body !== null ? ['Content-Type: application/x-www-form-urlencoded'] : [], $headers);
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => true, CURLOPT_HTTPHEADER => $headers]);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPHEADER => $headers]);
         if ($method === 'POST') { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, (string)$body); }
         $res = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
         if ($res === false) throw new RuntimeException('Verbindung zum Anmeldedienst fehlgeschlagen: ' . $err);
     } else {
-        $ctx = stream_context_create(['http' => ['method' => $method, 'timeout' => 15, 'ignore_errors' => true,
+        $ctx = stream_context_create(['http' => ['method' => $method, 'timeout' => 15, 'ignore_errors' => true, 'follow_location' => 0,
             'header' => implode("\r\n", $headers) . "\r\n", 'content' => (string)$body]]);
         $res = @file_get_contents($url, false, $ctx);
         if ($res === false) throw new RuntimeException('Verbindung zum Anmeldedienst fehlgeschlagen.');
@@ -44,8 +44,11 @@ function oidc_discovery(): array
     $cache = json_decode(setting('_oidc_disc'), true);
     $iss = rtrim(setting('oidc_issuer'), '/');
     if (is_array($cache) && ($cache['_iss'] ?? '') === $iss && ($cache['_at'] ?? 0) > time() - 3600) return $cache;
+    if (!str_starts_with($iss, 'https://')) throw new RuntimeException('Die Issuer-URL muss mit https:// beginnen.');
     [$code, $d] = http_req('GET', $iss . '/.well-known/openid-configuration');
     if ($code !== 200 || empty($d['authorization_endpoint'])) throw new RuntimeException("OIDC-Konfiguration nicht gefunden ($iss/.well-known/openid-configuration).");
+    foreach (['authorization_endpoint', 'token_endpoint', 'jwks_uri'] as $k)
+        if (!str_starts_with((string)($d[$k] ?? ''), 'https://')) throw new RuntimeException("OIDC-Konfiguration unvollständig oder ohne HTTPS ($k).");
     $d['_iss'] = $iss; $d['_at'] = time();
     set_setting('_oidc_disc', json_encode($d));
     return $d;
@@ -71,8 +74,8 @@ function oidc_callback(): int
     session_start_safe();
     $sess = $_SESSION['oidc'] ?? null;
     unset($_SESSION['oidc']);
-    if (!empty($_GET['error'])) throw new RuntimeException('Anmeldung abgebrochen: ' . ($_GET['error_description'] ?? $_GET['error']));
     if (!$sess || !hash_equals($sess['state'], (string)($_GET['state'] ?? ''))) throw new RuntimeException('Ungültiger Anmeldeversuch (state). Bitte erneut versuchen.');
+    if (!empty($_GET['error'])) throw new RuntimeException('Anmeldung abgebrochen: ' . mb_substr((string)($_GET['error_description'] ?? $_GET['error']), 0, 200));
     $d = oidc_discovery();
     [$code, $tok] = http_req('POST', $d['token_endpoint'], [
         'grant_type' => 'authorization_code', 'code' => (string)($_GET['code'] ?? ''), 'redirect_uri' => oidc_redirect_uri(),
@@ -119,6 +122,10 @@ function oidc_callback(): int
     $st->execute([$sub]);
     $u = $st->fetch();
     if (!$u && $email !== '') {
+        // Ein noch nicht verknüpftes Konto wird über die E-Mail übernommen – nur wenn die Adresse bestätigt
+        // ist oder die Gruppe geprüft wurde (sonst könnte jemand seine Mail im Anmeldedienst ändern)
+        if ($need === '' && ($claims['email_verified'] ?? null) !== true)
+            throw new RuntimeException('Die E-Mail-Adresse ist beim Anmeldedienst nicht bestätigt. Tipp: unter Einstellungen → Anmeldung eine «Erforderliche Gruppe» eintragen.');
         $st = db()->prepare('SELECT * FROM users WHERE lower(email)=? AND (oidc_sub IS NULL OR oidc_sub=?)');
         $st->execute([$email, $sub]);
         $u = $st->fetch();
@@ -164,6 +171,7 @@ function oidc_verify_jwt(string $jwt, array $disc): array
         foreach ($keys['keys'] ?? [] as $k) {
             if (isset($head['kid']) && ($k['kid'] ?? null) !== $head['kid']) continue;
             if (isset($k['use']) && $k['use'] !== 'sig') continue;
+            if (($k['kty'] ?? '') !== ($alg === 'RS256' ? 'RSA' : 'EC') || (isset($k['alg']) && $k['alg'] !== $alg)) continue;
             try { $pem = jwk_to_pem($k); } catch (Throwable) { continue; }
             if (openssl_verify($parts[0] . '.' . $parts[1], $sig, $pem, OPENSSL_ALGO_SHA256) === 1) { $verified = true; break 2; }
         }
@@ -175,7 +183,9 @@ function oidc_verify_jwt(string $jwt, array $disc): array
     if ($iss !== rtrim((string)$disc['issuer'], '/')) throw new RuntimeException('Aussteller (iss) stimmt nicht.');
     $aud = (array)($claims['aud'] ?? []);
     if (!in_array(setting('oidc_client_id'), $aud, true)) throw new RuntimeException('Token gilt nicht für diese App (aud).');
-    if (($claims['exp'] ?? 0) < time() - 60) throw new RuntimeException('Token abgelaufen.');
+    if (!is_numeric($claims['exp'] ?? null) || $claims['exp'] < time() - 60) throw new RuntimeException('Token abgelaufen.');
+    if (is_numeric($claims['iat'] ?? null) && $claims['iat'] > time() + 300) throw new RuntimeException('Token aus der Zukunft (Uhrzeit des Servers prüfen).');
+    if (count($aud) > 1 && ($claims['azp'] ?? setting('oidc_client_id')) !== setting('oidc_client_id')) throw new RuntimeException('Token gilt nicht für diese App (azp).');
     if (empty($claims['sub'])) throw new RuntimeException('Token ohne Benutzerkennung (sub).');
     return $claims;
 }
