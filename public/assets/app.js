@@ -580,15 +580,11 @@ document.addEventListener('change', ev => {
   location.href = s.value + (on ? '#t-' + on.dataset.tab : '');
 });
 
-// Zeiterfassung: Sobald «Von» gesetzt ist, springt «Bis» auf dieselbe Zeit (früher geht nicht)
+// Zeiterfassung: Sobald «Von» gesetzt ist, springt «Bis» auf dieselbe Zeit (als Startpunkt; früher = über Mitternacht)
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('input[type=time][name=time_from]').forEach(from => {
     const to = from.form && from.form.querySelector('input[type=time][name=time_to]');
     if (!to) return;
-    if (from.value) to.min = from.value;
-    from.addEventListener('change', () => {
-      to.min = from.value || '';
-      if (from.value) to.value = from.value;
-    });
+    from.addEventListener('change', () => { if (from.value) to.value = from.value; });
   });
 });

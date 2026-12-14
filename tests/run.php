@@ -152,6 +152,10 @@ $ok(entry_overlap($oid, '2026-12-14', '12:00', '14:00') === null && entry_overla
 $ok(entry_overlap($oid, '2026-12-15', '09:00', '12:00') === null && entry_overlap($eid, '2026-12-14', '09:00', '12:00') === null, 'anderer Tag oder andere Person zählt nicht');
 $ok(entry_overlap($oid, '2026-12-14', '10:00', '11:30', $first) === null, 'eigener Eintrag beim Ändern ausgenommen');
 
+$ok(hours_from_times('22:00', '01:00') == 3.0 && hours_from_times('23:30', '00:15', 15) == 0.5 && hours_from_times('09:00', '09:00') == 0.0, 'Stunden über Mitternacht');
+db()->prepare("INSERT INTO entries (date, time_from, time_to, pause_min, hours, expense, expense_note, note, created_at, employee_id, source) VALUES ('2026-12-20','22:00','01:00',0,3,0,'','',?,?,'emp')")->execute([date('c'), $oid]);
+$ok(entry_overlap($oid, '2026-12-20', '23:00', '23:30') !== null && entry_overlap($oid, '2026-12-21', '00:30', '02:00') !== null, 'Nachtschicht überschneidet auch den Folgetag');
+$ok(entry_overlap($oid, '2026-12-21', '01:00', '03:00') === null && entry_overlap($oid, '2026-12-19', '23:00', '22:30') !== null, 'Nachtschicht: Anschluss erlaubt, Vortag geprüft');
 echo "Übersetzungen\n";
 $de = array_keys(tr('de'));
 foreach (array_keys(LANGS) as $l) $ok(array_keys(tr($l)) == $de || !array_diff($de, array_keys(tr($l))), "Texte vollständig: $l");
