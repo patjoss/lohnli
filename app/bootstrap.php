@@ -769,6 +769,21 @@ function hours_from_times(string $from, string $to, int $pause = 0): float
     return round($min / 60, 2);
 }
 
+/** Bestehender Eintrag derselben Person am selben Tag, dessen Von–Bis sich mit $from–$to überschneidet (Einträge ohne Zeiten zählen nicht). */
+function entry_overlap(int $empId, string $date, string $from, string $to, int $exceptId = 0): ?array
+{
+    $min = fn(string $t): ?int => preg_match('/^(\d{1,2}):(\d{2})/', $t, $m) ? (int)$m[1] * 60 + (int)$m[2] : null;
+    $a = $min($from); $b = $min($to);
+    if ($a === null || $b === null || $b <= $a) return null;
+    $st = db()->prepare("SELECT * FROM entries WHERE employee_id=? AND date=? AND id<>? AND time_from IS NOT NULL AND time_from<>'' AND time_to IS NOT NULL AND time_to<>'' ORDER BY time_from");
+    $st->execute([$empId, $date, $exceptId]);
+    foreach ($st->fetchAll() as $e) {
+        $ea = $min((string)$e['time_from']); $eb = $min((string)$e['time_to']);
+        if ($ea !== null && $eb !== null && $a < $eb && $ea < $b) return $e;   // aneinander anschliessend (10:00–12:00 / 12:00–14:00) ist erlaubt
+    }
+    return null;
+}
+
 function add_hours(string $start, float $h): string
 {
     if (!preg_match('/^(\d{1,2}):(\d{2})$/', $start, $m)) return '';
