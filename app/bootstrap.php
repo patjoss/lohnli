@@ -762,24 +762,37 @@ function last_day(int $y, int $m): int { return (int)date('t', mktime(0, 0, 0, $
 function hours_from_times(string $from, string $to, int $pause = 0): float
 {
     if (!preg_match('/^(\d{1,2}):(\d{2})$/', $from, $a) || !preg_match('/^(\d{1,2}):(\d{2})$/', $to, $b)) return 0.0;
-    $min = ((int)$b[1] * 60 + (int)$b[2]) - ((int)$a[1] * 60 + (int)$a[2]) - $pause;
+    $min = ((int)$b[1] * 60 + (int)$b[2]) - ((int)$a[1] * 60 + (int)$a[2]);
+    if ($min < 0) $min += 1440;   // über Mitternacht (z. B. 22:00–01:00)
+    $min -= $pause;
     if ($min <= 0) return 0.0;
     $r = max(1, (int)setting('hours_rounding'));
     $min = (int)(round($min / $r) * $r);
     return round($min / 60, 2);
 }
 
-/** Bestehender Eintrag derselben Person am selben Tag, dessen Von–Bis sich mit $from–$to überschneidet (Einträge ohne Zeiten zählen nicht). */
+/**
+ * Bestehender Eintrag derselben Person, dessen Von–Bis sich mit $from–$to am Tag $date überschneidet.
+ * Bis vor Von heisst «über Mitternacht»; deshalb werden auch der Vor- und der Folgetag geprüft.
+ * Einträge ohne Zeiten zählen nicht; direkt anschliessende Zeiten (10:00–12:00 / 12:00–14:00) sind erlaubt.
+ */
 function entry_overlap(int $empId, string $date, string $from, string $to, int $exceptId = 0): ?array
 {
-    $min = fn(string $t): ?int => preg_match('/^(\d{1,2}):(\d{2})/', $t, $m) ? (int)$m[1] * 60 + (int)$m[2] : null;
-    $a = $min($from); $b = $min($to);
-    if ($a === null || $b === null || $b <= $a) return null;
-    $st = db()->prepare("SELECT * FROM entries WHERE employee_id=? AND date=? AND id<>? AND time_from IS NOT NULL AND time_from<>'' AND time_to IS NOT NULL AND time_to<>'' ORDER BY time_from");
-    $st->execute([$empId, $date, $exceptId]);
+    $span = function (string $f, string $t, int $dayOffset): ?array {
+        if (!preg_match('/^(\d{1,2}):(\d{2})/', $f, $a) || !preg_match('/^(\d{1,2}):(\d{2})/', $t, $b)) return null;
+        $s = (int)$a[1] * 60 + (int)$a[2]; $e = (int)$b[1] * 60 + (int)$b[2];
+        if ($e === $s) return null;
+        if ($e < $s) $e += 1440;
+        return [$s + $dayOffset * 1440, $e + $dayOffset * 1440];
+    };
+    $new = $span($from, $to, 0);
+    if (!$new) return null;
+    $d0 = strtotime($date);
+    $st = db()->prepare("SELECT * FROM entries WHERE employee_id=? AND date BETWEEN ? AND ? AND id<>? AND time_from IS NOT NULL AND time_from<>'' AND time_to IS NOT NULL AND time_to<>'' ORDER BY date, time_from");
+    $st->execute([$empId, date('Y-m-d', $d0 - 86400), date('Y-m-d', $d0 + 86400), $exceptId]);
     foreach ($st->fetchAll() as $e) {
-        $ea = $min((string)$e['time_from']); $eb = $min((string)$e['time_to']);
-        if ($ea !== null && $eb !== null && $a < $eb && $ea < $b) return $e;   // aneinander anschliessend (10:00–12:00 / 12:00–14:00) ist erlaubt
+        $old = $span((string)$e['time_from'], (string)$e['time_to'], (int)round((strtotime($e['date']) - $d0) / 86400));
+        if ($old && $new[0] < $old[1] && $old[0] < $new[1]) return $e;
     }
     return null;
 }
