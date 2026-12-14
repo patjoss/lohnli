@@ -125,7 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($exp == 0.0) db()->prepare('UPDATE entries SET exp_status=NULL, exp_reason=NULL, exp_by=NULL, exp_at=NULL WHERE id=?')->execute([$id]);
             elseif ($expNew) {
                 db()->prepare("UPDATE entries SET exp_status='pending', exp_reason=NULL, exp_by=NULL, exp_at=NULL WHERE id=?")->execute([$id]);
-                foreach (admin_emails() as $to => $first) {
+                foreach (emp_notify_emails($E) as $to => $first) {
                     send_admin_mail($to, emp_first($E) . ': Spesen CHF ' . chf($exp) . ' zur Genehmigung', [
                         'accent' => $E['color'], 'hello' => "Hallo $first",
                         'paras' => [emp_first($E) . ' hat Spesen mit Beleg eingereicht. Bitte prüfen und genehmigen oder ablehnen – erst genehmigte Spesen werden ausbezahlt.'],
@@ -134,14 +134,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
                 }
             }
-            if ($s['notify_on_entry'] === '1' && $s['employer_email'] && !$expNew) {
+            if ($s['notify_on_entry'] === '1' && !$expNew) {
                 $rows = [['Datum', fmt_date($date)], ['Zeit', $from ? "{$from}–{$to}" : '–'], ['Stunden', hrs($hours)]];
                 if ($exp) $rows[] = ['Auslagen', 'CHF ' . chf($exp) . ' ' . ($_POST['expense_note'] ?? '')];
                 if (!empty($_POST['note'])) $rows[] = ['Bemerkung', (string)$_POST['note']];
-                send_admin_mail($s['employer_email'], emp_first($E) . ': ' . fmt_date($date) . ' – ' . hrs($hours) . ' Std.', [
-                    'accent' => $E['color'], 'paras' => [emp_first($E) . ' hat Stunden erfasst:'], 'rows' => $rows,
-                    'button' => ['Monat öffnen', base_url() . '/index.php?p=month&e=' . $E['id'] . '&y=' . substr($date, 0, 4) . '&m=' . (int)substr($date, 5, 2)],
-                ]);
+                foreach (emp_notify_emails($E) as $to => $first) {
+                    send_admin_mail($to, emp_first($E) . ': ' . fmt_date($date) . ' – ' . hrs($hours) . ' Std.', [
+                        'accent' => $E['color'], 'hello' => "Hallo $first", 'paras' => [emp_first($E) . ' hat Stunden erfasst:'], 'rows' => $rows,
+                        'button' => ['Monat öffnen', base_url() . '/index.php?p=month&e=' . $E['id'] . '&y=' . substr($date, 0, 4) . '&m=' . (int)substr($date, 5, 2)],
+                    ]);
+                }
             }
             $_SESSION['emp_msg'] = $T['saved'];
             header('Location: ' . $self . '&y=' . substr($date, 0, 4) . '&m=' . (int)substr($date, 5, 2) . '#t-month');
@@ -189,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $what = ABSENCE_KINDS[$kind];
             app_log(emp_first($E) . ' meldet ' . $what . ' ' . fmt_date($vf) . '–' . fmt_date($vt) . " ($n Arbeitstage)" . ($hasDoc ? ' mit Arztzeugnis' : ''), emp_first($E));
-            foreach (admin_emails() as $to => $first) {
+            foreach (emp_notify_emails($E) as $to => $first) {
                 send_admin_mail($to, emp_first($E) . ($n ? ' meldet ' . $what . ': ' . fmt_date($vf) . ' – ' . fmt_date($vt) : ' reicht ein Arztzeugnis nach'), [
                     'accent' => $E['color'], 'hello' => "Hallo $first",
                     'paras' => [$n ? emp_first($E) . " hat $what eingetragen. Die Arbeitstage sind als Absenz «{$what}» erfasst" . ($kind !== 'ferien' ? ' (Lohn-% nach euren Regeln vorgeschlagen – bitte im Monat prüfen).' : '.') : emp_first($E) . ' hat ein Arztzeugnis hochgeladen.'],

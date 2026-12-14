@@ -781,6 +781,18 @@ if ($isPost && $a !== '') {
                 $ew = emp_at(employee($id)); $warn = min_wage_warning((float)$ew['rate_hour'], null, (string)($ew['emp_nav_cat'] ?? 'ungelernt'));
                 flash('Gespeichert.' . $mutMsg . ($warn ? ' ' . $warn : ''), $warn ? 'warn' : 'ok');
                 redirect('?p=person&id=' . $id);
+            case 'emp_notify':
+                $ne = employee((int)($_POST['id'] ?? 0));
+                if (!$ne) throw new RuntimeException('Person nicht gefunden.');
+                $all = admin_recipients();
+                $sel = array_values(array_intersect(array_map('intval', (array)($_POST['admins'] ?? [])), array_keys($all)));
+                if (!$sel) throw new RuntimeException('Bitte mindestens einen Admin wählen.');
+                sort($sel);
+                $keys = array_keys($all); sort($keys);
+                save_employee((int)$ne['id'], array_merge($ne['_base'], ['notify_admins' => $sel === $keys ? '' : implode(',', $sel)]));
+                app_log('Mail-Empfänger für ' . emp_first($ne) . ': ' . implode(', ', array_map(fn($i) => $all[$i][1], $sel)));
+                flash('Gespeichert.');
+                redirect('?p=person&id=' . $ne['id'] . '#t-stamm');
             case 'emp_color':
                 $ce = employee((int)($_POST['id'] ?? 0));
                 if (!$ce || !preg_match('/^#[0-9a-f]{6}$/i', (string)($_POST['color'] ?? ''))) throw new RuntimeException('Farbe wählen.');

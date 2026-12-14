@@ -156,6 +156,17 @@ $ok(hours_from_times('22:00', '01:00') == 3.0 && hours_from_times('23:30', '00:1
 db()->prepare("INSERT INTO entries (date, time_from, time_to, pause_min, hours, expense, expense_note, note, created_at, employee_id, source) VALUES ('2026-12-20','22:00','01:00',0,3,0,'','',?,?,'emp')")->execute([date('c'), $oid]);
 $ok(entry_overlap($oid, '2026-12-20', '23:00', '23:30') !== null && entry_overlap($oid, '2026-12-21', '00:30', '02:00') !== null, 'Nachtschicht überschneidet auch den Folgetag');
 $ok(entry_overlap($oid, '2026-12-21', '01:00', '03:00') === null && entry_overlap($oid, '2026-12-19', '23:00', '22:30') !== null, 'Nachtschicht: Anschluss erlaubt, Vortag geprüft');
+echo "Mail-Empfänger\n";
+require_once APP_DIR . '/actions.php';
+db()->exec("DELETE FROM users");
+db()->prepare("INSERT INTO users (name, email, pw_hash) VALUES ('Patrick Muster','p@example.ch','x'),('Angela Muster','a@example.ch','x')")->execute();
+[$u1, $u2] = array_map('intval', db()->query("SELECT id FROM users ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
+$ne = employee($oid);
+$ok(emp_notify_emails($ne) === ['p@example.ch' => 'Patrick', 'a@example.ch' => 'Angela'], 'ohne Auswahl: alle Admins');
+save_employee($oid, array_merge($ne['_base'], ['notify_admins' => (string)$u2]));
+$ok(emp_notify_emails(employee($oid)) === ['a@example.ch' => 'Angela'], 'nur gewählte Admins');
+save_employee($oid, array_merge($ne['_base'], ['notify_admins' => '999']));
+$ok(count(emp_notify_emails(employee($oid))) === 2, 'gelöschter Admin gewählt: wieder alle');
 echo "Übersetzungen\n";
 $de = array_keys(tr('de'));
 foreach (array_keys(LANGS) as $l) $ok(array_keys(tr($l)) == $de || !array_diff($de, array_keys(tr($l))), "Texte vollständig: $l");

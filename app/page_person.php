@@ -70,6 +70,19 @@ $ptabs = $e ? ['stamm' => ['Stammdaten', 'users'], 'lohn' => ['Lohn & Zeiten', '
 </form>
 <?php else: $purl = '?p=person&id=' . $e['id']; ?>
 <div data-panel="stamm"><?= pz_editor('stamm', (int)$e['id'], $purl, 'stammdaten') ?></div>
+<?php $nAll = admin_recipients(); $nSel = array_map('intval', array_filter(explode(',', (string)$e['notify_admins']))); $nSel = array_intersect($nSel, array_keys($nAll)) ?: array_keys($nAll); ?>
+<div class="card" id="mails" data-panel="stamm">
+  <div class="card-head"><h2><?= icon('mail') ?> Mails an Admins</h2></div>
+  <p class="small mut">Wer eine Mail erhält, wenn <?= h(emp_first($e)) ?> Stunden, Spesen oder Absenzen erfasst.<?= setting('notify_on_entry') !== '1' ? ' Mails zu Stunden sind in den Einstellungen (Erinnerungen) ausgeschaltet – Spesen und Absenzen werden immer gemeldet.' : '' ?></p>
+  <?php if (!$nAll): ?><p class="small">Noch kein Admin mit Mailadresse.</p><?php else: ?>
+  <form method="post"><?= hidden(['a' => 'emp_notify', 'id' => $e['id']]) ?>
+    <?php foreach ($nAll as $uid => [$em, $fn]): ?>
+    <div class="field"><label class="switch"><input type="checkbox" name="admins[]" value="<?= $uid ?>" <?= in_array($uid, $nSel, true) ? 'checked' : '' ?>><span class="track"></span><span><?= h($fn) ?> <span class="mut small"><?= h($em) ?></span></span></label></div>
+    <?php endforeach; ?>
+    <button class="btn pri"><?= icon('check') ?> Speichern</button>
+  </form>
+  <?php endif; ?>
+</div>
 <div data-panel="lohn"><?= pz_editor('lohn', (int)$e['id'], $purl, 'lohn') ?></div>
 <?php endif; ?>
 
