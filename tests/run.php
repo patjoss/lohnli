@@ -167,6 +167,47 @@ save_employee($oid, array_merge($ne['_base'], ['notify_admins' => (string)$u2]))
 $ok(emp_notify_emails(employee($oid)) === ['a@example.ch' => 'Angela'], 'nur gewählte Admins');
 save_employee($oid, array_merge($ne['_base'], ['notify_admins' => '999']));
 $ok(count(emp_notify_emails(employee($oid))) === 2, 'gelöschter Admin gewählt: wieder alle');
+echo "Passkeys\n";
+require_once APP_DIR . '/webauthn.php';
+$GLOBALS['CONFIG']['base_url'] = 'https://lohn.example.ch';
+// minimaler CBOR-Encoder für den Test
+$cb = function ($v) use (&$cb): string {
+    $h = function (int $maj, int $n): string { return $n < 24 ? chr($maj << 5 | $n) : ($n < 256 ? chr($maj << 5 | 24) . chr($n) : chr($maj << 5 | 25) . pack('n', $n)); };
+    if (is_int($v)) return $v >= 0 ? $h(0, $v) : $h(1, -1 - $v);
+    if ($v instanceof CborBytes) return $h(2, strlen($v->b)) . $v->b;
+    if (is_string($v)) return $h(3, strlen($v)) . $v;
+    $o = $h(5, count($v)); foreach ($v as $k => $x) $o .= $cb($k) . $cb($x); return $o;
+};
+$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+$ec = openssl_pkey_get_details($key)['ec'];
+$cose = [1 => 2, 3 => -7, -1 => 1, -2 => new CborBytes($ec['x']), -3 => new CborBytes($ec['y'])];
+$credId = random_bytes(32);
+$rpHash = hash('sha256', 'lohn.example.ch', true);
+$regPayload = function (int $flags, array $coseKey) use ($cb, $rpHash, $credId): array {
+    $ch = wa_new_challenge();
+    $ad = $rpHash . chr($flags | 0x40) . pack('N', 0) . str_repeat("\0", 16) . pack('n', strlen($credId)) . $credId . $cb($coseKey);
+    return ['clientDataJSON' => b64u_enc(json_encode(['type' => 'webauthn.create', 'challenge' => $ch, 'origin' => 'https://lohn.example.ch'])),
+            'attestationObject' => b64u_enc($cb(['fmt' => 'none', 'attStmt' => [], 'authData' => new CborBytes($ad)])), 'name' => 'Test'];
+};
+$tryEx = function (callable $f): string { try { $f(); return ''; } catch (Throwable $e) { return $e->getMessage(); } };
+$pu = ['id' => $u1, 'email' => 'p@example.ch', 'name' => 'Patrick'];
+$ok(str_contains($tryEx(fn() => wa_register_finish($pu, $regPayload(0x01, $cose))), 'Face ID'), 'Einrichten ohne Entsperrung abgelehnt');
+$ok(str_contains($tryEx(fn() => wa_register_finish($pu, $regPayload(0x05, [1 => 2, 3 => -257, -1 => 1, -2 => $cose[-2], -3 => $cose[-3]]))), 'ES256'), 'falscher Algorithmus abgelehnt');
+$ok($tryEx(fn() => wa_register_finish($pu, $regPayload(0x05, $cose))) === '', 'Passkey mit Entsperrung eingerichtet');
+$login = function (int $flags, string $extra = '', int $cnt = 1) use ($key, $rpHash, $credId): array {
+    $ch = wa_new_challenge();
+    $cdj = json_encode(['type' => 'webauthn.get', 'challenge' => $ch, 'origin' => 'https://lohn.example.ch']);
+    $ad = $rpHash . chr($flags) . pack('N', $cnt) . $extra;
+    openssl_sign($ad . hash('sha256', $cdj, true), $sig, $key, OPENSSL_ALGO_SHA256);
+    return ['id' => b64u_enc($credId), 'clientDataJSON' => b64u_enc($cdj), 'authenticatorData' => b64u_enc($ad), 'signature' => b64u_enc($sig)];
+};
+$ok(wa_login_finish($login(0x05)) === $u1, 'Anmeldung mit Entsperrung klappt');
+$ok(str_contains($tryEx(fn() => wa_login_finish($login(0x01, '', 2))), 'Face ID'), 'Anmeldung ohne Entsperrung abgelehnt');
+$ok($tryEx(fn() => wa_login_finish($login(0x45, str_repeat("\0", 18) . "\x9b\xff\xff\xff\xff\xff\xff\xff\xff", 3))) === 'Antwort ungültig', 'Anmeldung mit Schlüsseldaten abgelehnt');
+$ok(str_contains($tryEx(fn() => wa_login_finish($login(0x05, '', 1))), 'Zähler'), 'wiederholter Zähler abgelehnt');
+$bad = ["\x9b\xff\xff\xff\xff\xff\xff\xff\xff", "\x9a\x7f\xff\xff\xff", "\x5a\x7f\xff\xff\xff", str_repeat("\xc1", 40) . "\x00", "\x81", ''];
+$all = true; foreach ($bad as $b) { $t = microtime(true); $m = $tryEx(fn() => Cbor::decode($b)); $all = $all && str_starts_with($m, 'CBOR') && microtime(true) - $t < 0.1; }
+$ok($all, 'manipulierte CBOR-Daten werden sofort abgewiesen');
 echo "Übersetzungen\n";
 $de = array_keys(tr('de'));
 foreach (array_keys(LANGS) as $l) $ok(array_keys(tr($l)) == $de || !array_diff($de, array_keys(tr($l))), "Texte vollständig: $l");
