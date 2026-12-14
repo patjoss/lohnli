@@ -568,6 +568,8 @@ if ($isPost && $a !== '') {
                 $hours = ($from && $to) ? hours_from_times($from, $to, $pause) : round((float)str_replace(',', '.', $_POST['hours'] ?? '0'), 2);
                 $exp = round((float)str_replace(',', '.', $_POST['expense'] ?? '0'), 2);
                 if ($hours <= 0 && $exp == 0.0) throw new RuntimeException('Bitte Zeiten oder Stunden angeben.');
+                if ($from && $to && ($ov = entry_overlap($E['id'], $date, $from, $to, (int)($_POST['id'] ?? 0))))
+                    throw new RuntimeException('Diese Zeit überschneidet sich mit dem bestehenden Eintrag ' . $ov['time_from'] . '–' . $ov['time_to'] . ' am ' . fmt_date($date) . '.');
                 $vals = [$date, $from ?: null, $to ?: null, $pause, $hours, $exp, trim($_POST['expense_note'] ?? ''), trim($_POST['note'] ?? ''), date('c')];
                 $old = !empty($_POST['id']) ? entry_by_id((int)$_POST['id']) : null;
                 if (!empty($_POST['id']) && (!$old || (int)$old['employee_id'] !== $E['id'] || month_locked($E['id'], $old['date']))) throw new RuntimeException('Eintrag kann nicht geändert werden.');

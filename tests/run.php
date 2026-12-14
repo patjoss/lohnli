@@ -143,6 +143,15 @@ set_setting('_oidc_jwks', json_encode(['_uri' => $disc['jwks_uri'], 'keys' => [$
 $ok(str_contains($err(fn() => oidc_verify_jwt($sign($claims, $k1, 'k1'), $disc)), 'Verbindung zum Anmeldedienst'), 'falscher Schlüssel im Zwischenspeicher: neu laden statt ablehnen');
 set_setting('_oidc_jwks', '');
 
+echo "Zeiterfassung\n";
+$oid = save_employee(null, ['emp_name' => 'Overlap Test']);
+db()->prepare("INSERT INTO entries (date, time_from, time_to, pause_min, hours, expense, expense_note, note, created_at, employee_id, source) VALUES ('2026-12-14','09:00','12:00',0,3,0,'','',?,?,'emp')")->execute([date('c'), $oid]);
+$first = (int)db()->lastInsertId();
+$ok(entry_overlap($oid, '2026-12-14', '11:00', '13:00') !== null && entry_overlap($oid, '2026-12-14', '08:00', '14:00') !== null, 'überschneidende Zeit wird erkannt');
+$ok(entry_overlap($oid, '2026-12-14', '12:00', '14:00') === null && entry_overlap($oid, '2026-12-14', '07:00', '09:00') === null, 'anschliessende Zeit ist erlaubt');
+$ok(entry_overlap($oid, '2026-12-15', '09:00', '12:00') === null && entry_overlap($eid, '2026-12-14', '09:00', '12:00') === null, 'anderer Tag oder andere Person zählt nicht');
+$ok(entry_overlap($oid, '2026-12-14', '10:00', '11:30', $first) === null, 'eigener Eintrag beim Ändern ausgenommen');
+
 echo "Übersetzungen\n";
 $de = array_keys(tr('de'));
 foreach (array_keys(LANGS) as $l) $ok(array_keys(tr($l)) == $de || !array_diff($de, array_keys(tr($l))), "Texte vollständig: $l");

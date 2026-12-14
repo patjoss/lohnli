@@ -98,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hours = min($hours, 14);
             if ($hours <= 0 && $exp == 0.0) throw new RuntimeException($T['missing']);
             $id = (int)($_POST['id'] ?? 0);
+            if ($from && $to && ($ov = entry_overlap($E['id'], $date, $from, $to, $id))) throw new RuntimeException(fill($T['overlap'], ['zeit' => $ov['time_from'] . '–' . $ov['time_to']]));
             $old = $id ? entry_by_id($id) : null;
             $hasUpload = ($_FILES['receipt']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
             if ($exp > 0 && !$hasUpload && empty($old['receipt'])) throw new RuntimeException($T['receipt_req']);
@@ -240,6 +241,8 @@ $next = $m === 12 ? [$y + 1, 1] : [$y, $m + 1];
 $isFuture = sprintf('%04d-%02d', $next[0], $next[1]) > date('Y-m');
 
 $edit = null;
+$fv = $err && ($_POST['act'] ?? '') === 'save' ? $_POST : null;   // nach einem Fehler Eingaben stehen lassen
+if (!empty($fv['id'])) $_GET['edit'] = (int)$fv['id'];
 if (isset($_GET['edit'])) foreach ($entries as $en) if ((int)$en['id'] === (int)$_GET['edit'] && $editable($en)) $edit = $en;
 
 $defStart = $E['work_start'];
@@ -303,10 +306,10 @@ else { $cs = payslip_for($E['id'], (int)date('Y'), (int)date('n')); $curCalc = $
     <input type="hidden" name="act" value="save">
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= $edit['id'] ?>"><?php endif; ?>
     <div class="field"><label><?= h($T['date']) ?></label>
-      <input type="date" name="date" required min="<?= $minDate ?>" max="<?= date('Y-m-d') ?>" value="<?= h($edit['date'] ?? date('Y-m-d')) ?>"></div>
+      <input type="date" name="date" required min="<?= $minDate ?>" max="<?= date('Y-m-d') ?>" value="<?= h($fv['date'] ?? $edit['date'] ?? date('Y-m-d')) ?>"></div>
     <div class="row">
-      <div class="field"><label><?= h($T['from']) ?></label><input type="time" name="time_from" value="<?= h($edit ? (string)$edit['time_from'] : $defStart) ?>"></div>
-      <div class="field"><label><?= h($T['to']) ?></label><input type="time" name="time_to" value="<?= h($edit ? (string)$edit['time_to'] : $defEnd) ?>"></div>
+      <div class="field"><label><?= h($T['from']) ?></label><input type="time" name="time_from" value="<?= h($fv ? (string)($fv['time_from'] ?? '') : ($edit ? (string)$edit['time_from'] : $defStart)) ?>"></div>
+      <div class="field"><label><?= h($T['to']) ?></label><input type="time" name="time_to" value="<?= h($fv ? (string)($fv['time_to'] ?? '') : ($edit ? (string)$edit['time_to'] : $defEnd)) ?>"></div>
     </div>
     <details <?= $edit && ($edit['pause_min'] || !$edit['time_from'] || (float)$edit['expense'] || $edit['note']) ? 'open' : '' ?>>
       <summary><?= h($T['more']) ?></summary>
