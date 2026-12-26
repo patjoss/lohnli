@@ -64,12 +64,17 @@ page_head($ACCOUNT ? 'Mein Konto' : 'Einstellungen', $ACCOUNT ? 'account' : 'set
 <?php if ($tab === 'Backup'): ?>
   <div class="card">
     <div class="card-head"><h2>Backup jetzt</h2></div>
-    <?php [$bAt, $bRes, $bSize] = explode('|', setting('_backup_last') ?: '||') + ['', '', '']; ?>
-    <p class="small"><?= setting('backup_enabled') === '1' ? 'Automatisch ' . h(setting('backup_interval')) . ' per Mail an <b>' . h(setting('backup_email') ?: setting('employer_email')) . '</b>.' : 'Automatisches Backup ist ausgeschaltet.' ?></p>
-    <p class="small mut">Letztes Backup: <?= $bAt ? date('d.m.Y H:i', strtotime($bAt)) . ' – ' . ($bRes === 'ok' ? '<span class="chip ok">versendet</span> ' . fmt_size((int)$bSize) : '<span class="chip err">Fehler</span> ' . h($bRes)) : 'noch nie' ?></p>
+    <?php require_once APP_DIR . '/backup.php';
+      [$bAt, $bRes, $bSize] = explode('|', setting('_backup_last') ?: '||') + ['', '', ''];
+      [$wAt, $wRes, $wSize, $wCount, $wFailed] = explode('|', setting('_backup_dav_last')) + ['', '', '', '', ''];
+      $ways = array_filter([backup_uses('Mail') ? 'per Mail an <b>' . h(setting('backup_email') ?: setting('employer_email')) . '</b>' : '', backup_uses('WebDAV') ? 'auf den WebDAV-Speicher (Ordner <b>' . h(setting('backup_dav_dir') ?: '/') . '</b>)' : '']); ?>
+    <p class="small"><?= setting('backup_enabled') === '1' ? 'Automatisch ' . h(setting('backup_interval')) . ' ' . implode(' und ', $ways) . '.' : 'Automatisches Backup ist ausgeschaltet.' ?></p>
+    <p class="small mut">Letztes Backup per Mail: <?= $bAt ? date('d.m.Y H:i', strtotime($bAt)) . ' – ' . ($bRes === 'ok' ? '<span class="chip ok">versendet</span> ' . fmt_size((int)$bSize) : '<span class="chip err">Fehler</span> ' . h($bRes)) : 'noch nie' ?></p>
+    <?php if ($wAt !== '' || backup_uses('WebDAV')): ?><p class="small mut">Letztes Backup auf WebDAV: <?= $wAt ? date('d.m.Y H:i', strtotime($wAt)) . ' – ' . ($wRes === 'ok' ? '<span class="chip ok">gesichert</span> ' . fmt_size((int)$wSize) . ', ' . (int)$wCount . ' im Ordner' . ((int)$wFailed ? ' <span class="chip warn">' . (int)$wFailed . ' alte nicht löschbar</span>' : '') : '<span class="chip err">Fehler</span> ' . h($wRes)) : 'noch nie' ?></p><?php endif; ?>
     <?php if (strlen(setting('backup_password')) < 8): ?><p class="small" style="color:var(--warn)">Zuerst unter «Backup» ein Backup-Passwort festlegen.</p><?php endif; ?>
     <div class="btn-row">
       <form method="post" class="inline"><?= hidden(['a' => 'backup_send']) ?><button class="btn pri"><?= icon('mail') ?> Jetzt per Mail senden</button></form>
+      <?php if (setting('backup_dav_url') !== ''): ?><form method="post" class="inline"><?= hidden(['a' => 'backup_webdav']) ?><button class="btn pri"><?= icon('upload') ?> Jetzt auf WebDAV sichern</button></form><?php endif; ?>
       <form method="post" class="inline"><?= hidden(['a' => 'backup_download']) ?><button class="btn"><?= icon('download') ?> Herunterladen (inkl. Dokumente)</button></form>
     </div>
     <p class="hint">Das ZIP ist mit dem Backup-Passwort verschlüsselt<?= strlen(setting('backup_password')) < 8 ? ' (ohne Passwort: unverschlüsselt, nur zum Herunterladen)' : '' ?>.</p>
@@ -316,7 +321,7 @@ page_head($ACCOUNT ? 'Mein Konto' : 'Einstellungen', $ACCOUNT ? 'account' : 'set
     </form>
   </div>
   <?php
-    $cronFile = realpath(dirname(__DIR__) . '/public/cron.php') ?: dirname(__DIR__) . '/public/cron.php';
+    $cronFile = realpath(PUBLIC_DIR . '/cron.php') ?: PUBLIC_DIR . '/cron.php';
     $rel = preg_replace('#^/var/www/vhosts/[^/]+/#', '', $cronFile);
     $phpVer = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
     $phpBin = '/opt/plesk/php/' . $phpVer . '/bin/php';

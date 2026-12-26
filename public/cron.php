@@ -102,9 +102,20 @@ require_once __DIR__ . '/../app/reminders.php';
 foreach (reminders_run() as $line) echo "$line\n";
 cron_track_hour();
 
-// 4) Backup per Mail
+// 4) Backup per Mail und/oder WebDAV (getrennte Merker: scheitert eines, wird nur dieses wiederholt)
 require_once __DIR__ . '/../app/backup.php';
-if (backup_due($today)) once('backup_' . $today->format('Y-m-d'), fn() => backup_send());
+if (backup_due($today)) {
+    if (backup_uses('Mail')) once('backup_' . $today->format('Y-m-d'), fn() => backup_send());
+    if (backup_uses('WebDAV')) {
+        require_once __DIR__ . '/../app/webdav.php';
+        once('backup_dav_' . $today->format('Y-m-d'), function () use ($today) {
+            $r = backup_webdav();
+            // Meldung höchstens einmal pro Woche
+            if ($r !== true && (int)setting('_backup_dav_fails') >= 3) once('backup_dav_err_' . $today->format('o-W'), fn() => backup_webdav_alert((string)$r));
+            return $r;
+        });
+    }
+}
 
 // 5) Aufräumen: Protokoll nach 5 Jahren, erledigte Merker nach gut einem Jahr, abgelaufene Anmeldesperren
 db()->prepare('DELETE FROM log WHERE at < ?')->execute([date('c', strtotime('-5 years'))]);

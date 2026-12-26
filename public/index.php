@@ -1030,6 +1030,12 @@ if ($isPost && $a !== '') {
                 app_log('Backup per Mail ' . ($r === true ? 'versendet' : 'fehlgeschlagen'));
                 flash($r === true ? 'Backup an ' . (setting('backup_email') ?: setting('employer_email')) . ' versendet.' : 'Backup: ' . $r, $r === true ? 'ok' : 'err');
                 redirect('?p=settings&tab=Backup');
+            case 'backup_webdav':
+                require_once __DIR__ . '/../app/webdav.php';
+                $r = backup_webdav();
+                app_log('Backup auf WebDAV ' . ($r === true ? 'gesichert' : 'fehlgeschlagen'));
+                flash($r === true ? 'Backup auf dem WebDAV-Speicher gesichert.' : 'Backup: ' . $r, $r === true ? 'ok' : 'err');
+                redirect('?p=settings&tab=Backup');
             case 'backup_download':
                 require_once __DIR__ . '/../app/backup.php';
                 [$path] = backup_build(true, setting('backup_password'));

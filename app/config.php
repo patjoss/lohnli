@@ -9,6 +9,7 @@ $defaults = [
     'base_url'  => '',          // leer = wird bei der Ersteinrichtung erkannt
     'setup_key' => '',
     'timezone'  => 'Europe/Zurich',
+    'public_dir' => 'public',   // Ordner des Dokumentstamms (recovery.php trägt ihn ein)
 ];
 
 $local = DATA_DIR . '/config.php';

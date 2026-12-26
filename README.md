@@ -31,7 +31,7 @@ für AHVeasy, die UVG-Meldung und den Lohnausweis.
 - Anmeldung mit Passwort, Passkey oder OpenID Connect (z. B. Authentik)
 - Zwei-Faktor-Pflicht für Admins: Authenticator-App oder Passkey
 - Persönlicher Link für Mitarbeitende, optional mit Ablaufdatum
-- Verschlüsselte Backups per Mail oder Download, einfach wieder einspielen
+- Verschlüsselte Backups per Mail, WebDAV (z. B. Nextcloud, mit Rotation) oder Download, einfach wieder einspielen
 - Reines PHP 8 + SQLite, keine Abhängigkeiten – läuft auf jedem gewöhnlichen PHP-Webhosting
 
 ## Screenshots
@@ -68,7 +68,8 @@ tests/    php tests/run.php
 
 ## Installation
 
-Voraussetzungen: PHP 8.1 oder neuer mit den Erweiterungen `pdo_sqlite`, `zip`, `gd`, `fileinfo`, `openssl`, `mbstring`.
+Voraussetzungen: PHP 8.1 oder neuer mit den Erweiterungen `pdo_sqlite`, `zip`, `gd`, `fileinfo`, `openssl`, `mbstring`;
+für Backups auf WebDAV zusätzlich `curl` und `dom`.
 
 1. Code auf den Server bringen (z. B. Plesk → Git mit Webhook, oder per FTP hochladen).
 2. Dokumentstamm der Domain auf `…/public` setzen. Der Ordner `data/` muss für PHP beschreibbar sein.
@@ -101,8 +102,9 @@ Backup und Wiederherstellung, Übersetzungen, Sicherheitsfunktionen. Läuft mit 
   alles andere als Download mit `sandbox`-CSP; SVG-Logos werden geprüft.
 - **Fehler**: eigene Fehlerseite (404, 403, 400, 500 – für Mitarbeitende in ihrer Sprache), keine Details an Besucher, technische Fehler nur im Server-Log.
 - **Protokoll**: Anmeldungen, Fehlversuche und Änderungen; Aufbewahrung 5 Jahre.
-- **Backup**: ZIP mit AES-256 (Passwort in den Einstellungen), per Mail oder Download.
+- **Backup**: ZIP mit AES-256 (Passwort in den Einstellungen), per Mail, WebDAV (nur https, z. B. Nextcloud, mit Rotation) oder Download.
 - **Backup einspielen**: Einstellungen → Backup, bei einer Neuinstallation direkt auf der Seite «Ersteinrichtung» (mit Setup-Schlüssel), oder auf dem Server mit `php cli/restore.php Backup.zip` (Passwort per Rückfrage oder `LOHN_BACKUP_PW`, `--yes` ohne Bestätigung). Der bisherige Stand wird vorher unter `data/restore/` gesichert; `data/config.php` bleibt unverändert.
+- **Leeres Hosting**: Jedes Backup enthält auch das Programm und `recovery.php`. Dokumentstamm auf einen Ordner `public` setzen, `recovery.php` und das ZIP hineinlegen, im Browser öffnen, Backup-Passwort eingeben. Überschreibt nie eine bestehende Installation und löscht sich danach selbst.
 - **Mitarbeitende**: bewusst ohne Passwort über einen geheimen Link (96 Bit Zufall, `no-referrer`, nur aktive Personen,
   optional mit Ablaufdatum); bei Verlust unter *QR-Code* einen neuen Link erzeugen.
 

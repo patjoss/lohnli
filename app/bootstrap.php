@@ -5,6 +5,7 @@ define('APP_DIR', __DIR__);
 define('DATA_DIR', getenv('LOHN_DATA_DIR') ?: dirname(__DIR__) . '/data');   // Tests: eigenes Verzeichnis
 
 $CONFIG = require APP_DIR . '/config.php';
+define('PUBLIC_DIR', dirname(__DIR__) . '/' . basename((string)$CONFIG['public_dir']));
 date_default_timezone_set($CONFIG['timezone'] ?? 'Europe/Zurich');
 
 // Keine Fehlermeldungen mit Pfaden an Besucher; neue Dateien nur für den Webserver-Benutzer lesbar
@@ -640,7 +641,7 @@ function error_page(int $code, string $kind = 'error', array|string $langs = 'de
     $icons = ['notfound' => '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8.5 8.5l5 5M13.5 8.5l-5 5"/>', 'link' => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><path d="M4 4l16 16"/>',
               'expired' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 'missing' => '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v4M12 18v.01"/>',
               'error' => '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>'];
-    $css = 'assets/style.css?v=' . @filemtime(dirname(__DIR__) . '/public/assets/style.css');
+    $css = 'assets/style.css?v=' . @filemtime(PUBLIC_DIR . '/assets/style.css');
     $logo = logo_url();
     ?><!doctype html>
 <html lang="<?= h($langs[0]) ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
