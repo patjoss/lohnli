@@ -41,7 +41,7 @@ $toc = ['start' => 'Überblick und Anmeldung', 'setup' => 'Einstellungen einrich
 <tr><td>Mail</td><td>SMTP, Absender, Signatur, Versand (Abrechnung an die Person, Bericht an alle Admins, Zahlungsdatei an die abrechnende Person), Mail-Vorschau aller Mails, Testmail</td></tr>
 <tr><td>Anmeldung</td><td>Authentik (Issuer, Client-ID, Secret, <b>Erforderliche Gruppe</b>), Passkey- und Passwort-Login, Zwei-Faktor-Pflicht</td></tr>
 <tr><td>Erinnerungen</td><td>Mails vor Monatsende, für offene Abrechnungen und den Jahresabschluss; <b>eigene Erinnerungen</b> mit Tag und Uhrzeit</td></tr>
-<tr><td>Backup</td><td>Automatisches Backup per Mail, Backup-Passwort, Backup jetzt senden oder herunterladen, Backup einspielen</td></tr>
+<tr><td>Backup</td><td>Automatisches Backup per Mail oder WebDAV (z. B. Nextcloud), Backup-Passwort, Backup jetzt senden oder herunterladen, Backup einspielen</td></tr>
 <tr><td>System</td><td>Name und Logo der Anwendung, Cronjob-Befehl und letzter Lauf</td></tr>
 </table></div>
 <h3>Authentik anbinden</h3>
@@ -215,7 +215,13 @@ $toc = ['start' => 'Überblick und Anmeldung', 'setup' => 'Einstellungen einrich
 <h3>Backup</h3>
 <ol><li>Einstellungen → <b>Backup</b>: einschalten, Häufigkeit, Empfänger und <b>Backup-Passwort</b> (mind. 8 Zeichen) festlegen.</li>
 <li>Das Backup kommt als verschlüsseltes ZIP (AES-256) mit Datenbank, Dokumenten und Quittungen. Öffnen mit 7-Zip, Keka oder dem Windows-Explorer.</li>
-<li>Im selben Register unter <b>Backup jetzt</b>: letztes Backup, <b>Jetzt per Mail senden</b> und <b>Herunterladen</b>.</li></ol>
+<li>Im selben Register unter <b>Backup jetzt</b>: letztes Backup, <b>Jetzt per Mail senden</b>, <b>Jetzt auf WebDAV sichern</b> und <b>Herunterladen</b>.</li></ol>
+<h3>Backup auf Nextcloud (WebDAV)</h3>
+<ol><li>In Nextcloud unter <i>Persönliche Einstellungen → Sicherheit</i> ein <b>App-Passwort</b> erstellen. Das normale Passwort funktioniert mit Zwei-Faktor nicht.</li>
+<li>Einstellungen → Backup: bei <b>Ziel</b> «WebDAV» oder «Mail und WebDAV» wählen, WebDAV-Adresse, Benutzer, App-Passwort und Ordner eintragen, speichern.</li>
+<li><b>Jetzt auf WebDAV sichern</b> klicken – der Ordner wird bei Bedarf angelegt, die Grösse nach dem Upload geprüft.</li>
+<li><b>Rotation</b>: Es bleiben die letzten Backups (Standard 14) und dazu das jeweils letzte pro Monat (Standard 12 Monate). Gelöscht werden nur Dateien «Lohn-Backup_Datum.zip» in diesem Ordner.</li>
+<li>Klappt es dreimal nacheinander nicht, kommt eine Mail.</li></ol>
 <h3>Backup einspielen</h3>
 <ol><li>Einstellungen → Backup → <b>Backup einspielen</b>: ZIP wählen, Backup-Passwort eingeben, bestätigen.</li>
 <li>Datenbank, Dokumente, Quittungen und Logos werden ersetzt. Der bisherige Stand wird vorher unter <code>data/restore/</code> gesichert (die letzten drei bleiben).</li>

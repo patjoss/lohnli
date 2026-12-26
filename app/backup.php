@@ -101,6 +101,9 @@ function backup_send(): bool|string
     }
 }
 
+/** Geht das automatische Backup per 'Mail' bzw. auf 'WebDAV'? */
+function backup_uses(string $target): bool { return str_contains(setting('backup_via'), $target); }
+
 /** Ist heute ein Backup fällig? */
 function backup_due(DateTimeImmutable $today): bool
 {

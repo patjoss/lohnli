@@ -165,7 +165,8 @@ function settings_layout(): array
             ['Weitere Anmeldearten und Zwei-Faktor', 'Nicht benötigte Anmeldearten ausblenden – mindestens eine muss funktionieren. Optional Zwei-Faktor oder Passkey für alle Admins verlangen.', 'key', [['login_passkey', 12], ['login_password', 12], ['login_2fa_required', 12]]],
         ],
         'Backup' => [
-            ['Backup per Mail', 'Datenbank, Dokumente und Quittungen als verschlüsseltes ZIP an dich. Sofort senden oder herunterladen: unten unter «Backup jetzt».', 'shield', [['backup_enabled', 12], ['backup_interval', 4], ['backup_email', 8], ['backup_password', 12], ['backup_files', 12]]],
+            ['Automatisches Backup', 'Datenbank, Dokumente und Quittungen als verschlüsseltes ZIP – per Mail, auf einen WebDAV-Speicher oder beides. Sofort sichern oder herunterladen: unten unter «Backup jetzt».', 'shield', [['backup_enabled', 12], ['backup_via', 6], ['backup_interval', 6], ['backup_password', 12], ['backup_email', 12], ['backup_files', 12]]],
+            ['WebDAV-Speicher', 'Zum Beispiel deine Nextcloud. Nach jedem geprüften Upload werden ältere Backups in diesem Ordner aufgeräumt; andere Dateien bleiben unberührt.', 'folder', [['backup_dav_url', 12], ['backup_dav_user', 6], ['backup_dav_pass', 6], ['backup_dav_dir', 4], ['backup_keep', 4], ['backup_keep_months', 4]]],
         ],
         'Erinnerungen' => [
             ['Mitarbeitende', 'Automatische Erinnerung, die Stunden zu kontrollieren.', 'users', [['remind_emp', 8], ['remind_emp_days', 4]]],
