@@ -228,7 +228,12 @@ $toc = ['start' => 'Überblick und Anmeldung', 'setup' => 'Einstellungen einrich
 <li>Danach mit den Zugangsdaten aus dem Backup anmelden. Passkeys gelten nur unter derselben Adresse – an einer neuen Adresse mit Passwort anmelden und den Passkey neu einrichten.</li>
 <li><b>Neue Installation</b>: Auf der Seite <i>Ersteinrichtung</i> «Oder ein Backup einspielen» öffnen, Setup-Schlüssel aus <code>data/config.php</code>, ZIP und Passwort angeben – kein neues Konto nötig.</li>
 <li>Zu gross für den Upload? Auf dem Server: <code>php cli/restore.php Lohn-Backup.zip</code></li></ol>
-<p>Wiederherstellen: Inhalt des ZIP in den Ordner <code>data</code> der App kopieren.</p>
+<h3>Auf einem leeren Hosting wiederherstellen</h3>
+<p>Jedes Backup enthält auch das Programm und die Datei <code>recovery.php</code>. Lohnli muss dafür nicht installiert sein.</p>
+<ol><li>Im Hosting einen Ordner <code>public</code> anlegen, den Dokumentstamm der Domain darauf setzen, PHP 8.1 oder neuer und https einrichten.</li>
+<li><code>recovery.php</code> aus dem ZIP entpacken und zusammen mit dem ganzen ZIP in <code>public</code> legen.</li>
+<li><code>https://&lt;Domain&gt;/recovery.php</code> öffnen, Backup wählen, Backup-Passwort eingeben.</li>
+<li>Danach löscht die Datei sich selbst und das ZIP. Anmelden und den <b>Cronjob</b> neu einrichten.</li></ol>
 
 <h3>Sicherheit</h3>
 <ul><li>Zugang nur für Mitglieder der Authentik-Gruppe, per Passkey oder (falls erlaubt) Passwort; 5 Fehlversuche sperren eine IP-Adresse für 15 Minuten.</li>

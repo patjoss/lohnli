@@ -104,6 +104,7 @@ Backup und Wiederherstellung, Übersetzungen, Sicherheitsfunktionen. Läuft mit 
 - **Protokoll**: Anmeldungen, Fehlversuche und Änderungen; Aufbewahrung 5 Jahre.
 - **Backup**: ZIP mit AES-256 (Passwort in den Einstellungen), per Mail, WebDAV (nur https, z. B. Nextcloud, mit Rotation) oder Download.
 - **Backup einspielen**: Einstellungen → Backup, bei einer Neuinstallation direkt auf der Seite «Ersteinrichtung» (mit Setup-Schlüssel), oder auf dem Server mit `php cli/restore.php Backup.zip` (Passwort per Rückfrage oder `LOHN_BACKUP_PW`, `--yes` ohne Bestätigung). Der bisherige Stand wird vorher unter `data/restore/` gesichert; `data/config.php` bleibt unverändert.
+- **Leeres Hosting**: Jedes Backup enthält auch das Programm und `recovery.php`. Dokumentstamm auf einen Ordner `public` setzen, `recovery.php` und das ZIP hineinlegen, im Browser öffnen, Backup-Passwort eingeben. Überschreibt nie eine bestehende Installation und löscht sich danach selbst.
 - **Mitarbeitende**: bewusst ohne Passwort über einen geheimen Link (96 Bit Zufall, `no-referrer`, nur aktive Personen,
   optional mit Ablaufdatum); bei Verlust unter *QR-Code* einen neuen Link erzeugen.
 

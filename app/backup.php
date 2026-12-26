@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 /**
  * Backup: konsistente Kopie der Datenbank (VACUUM INTO) plus Dokumente und Quittungen
- * als ZIP, mit dem Backup-Passwort AES-256-verschlüsselt.
+ * als ZIP, mit dem Backup-Passwort AES-256-verschlüsselt. Dazu das Programm und recovery.php,
+ * damit sich alles auf einem leeren Hosting wiederherstellen lässt.
  */
 const BACKUP_MAIL_MAX = 18 * 1024 * 1024;   // grössere Anhänge lehnen viele Mailserver ab
 const BACKUP_DIRS = ['docs', 'receipts', 'branding'];
@@ -31,7 +32,23 @@ function backup_db_copy(string $target): void
     }
 }
 
-/** Erstellt das ZIP und gibt [Pfad, Anzahl Dateien, mit Dateien?] zurück */
+/** Programmdateien für die Wiederherstellung auf einem leeren Hosting: [Name im ZIP => Pfad] */
+function backup_program(): array
+{
+    $out = [];
+    $dirs = ['app' => APP_DIR, 'cli' => dirname(APP_DIR) . '/cli', 'public/assets' => PUBLIC_DIR . '/assets'];
+    foreach ($dirs as $name => $dir) {
+        if (!is_dir($dir)) continue;
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) if ($f->isFile()) $out["programm/$name/" . str_replace('\\', '/', substr($f->getPathname(), strlen($dir) + 1))] = $f->getPathname();
+    }
+    // im Dokumentstamm nur die eigenen Dateien – dort kann beim Hosting auch anderes liegen
+    foreach (['index.php', 'h.php', 'cron.php', '.htaccess', '.user.ini'] as $f) if (is_file(PUBLIC_DIR . "/$f")) $out["programm/public/$f"] = PUBLIC_DIR . "/$f";
+    if (is_file(APP_DIR . '/recovery.php')) $out['recovery.php'] = APP_DIR . '/recovery.php';
+    return $out;
+}
+
+/** Erstellt das ZIP und gibt [Pfad, Anzahl Dateien (ohne Programm), mit Dateien?] zurück */
 function backup_build(bool $withFiles, string $password): array
 {
     if (!class_exists('ZipArchive')) throw new RuntimeException('PHP-Erweiterung «zip» fehlt auf dem Server.');
@@ -49,18 +66,24 @@ function backup_build(bool $withFiles, string $password): array
         }
     }
     $files['LIESMICH.txt'] = null;
+    $n = count($files);
+    $files += backup_program();
     foreach ($files as $name => $path) {
         if ($path === null) {
             $zip->addFromString($name, "Backup der Lohn-App " . base_url() . " vom " . date('d.m.Y H:i') . "\r\n\r\n"
                 . "Wiederherstellen: in der App unter Einstellungen → Backup → «Backup einspielen»\r\n"
                 . "(bei einer neuen Installation direkt auf der Seite «Ersteinrichtung»)\r\n"
-                . "oder auf dem Server: php cli/restore.php " . backup_filename() . "\r\n");
+                . "oder auf dem Server: php cli/restore.php " . backup_filename() . "\r\n\r\n"
+                . "Auf einem leeren Hosting (die App muss nicht installiert sein):\r\n"
+                . "1. Im Hosting einen Ordner «public» anlegen und den Dokumentstamm der Domain darauf setzen, https einrichten.\r\n"
+                . "2. recovery.php aus diesem ZIP entpacken und zusammen mit dem ganzen ZIP in «public» legen.\r\n"
+                . "3. https://<Domain>/recovery.php öffnen und das Backup-Passwort eingeben.\r\n"
+                . "Danach löscht recovery.php sich selbst und das ZIP. Der Cronjob muss neu eingerichtet werden.\r\n");
         } else {
             $zip->addFile($path, $name);
         }
         if ($password !== '') $zip->setEncryptionName($name, ZipArchive::EM_AES_256, $password);
     }
-    $n = count($files);
     if (!$zip->close()) throw new RuntimeException('ZIP konnte nicht geschrieben werden.');
     @unlink($db);
     return [$zipPath, $n, $withFiles];

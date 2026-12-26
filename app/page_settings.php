@@ -321,7 +321,7 @@ page_head($ACCOUNT ? 'Mein Konto' : 'Einstellungen', $ACCOUNT ? 'account' : 'set
     </form>
   </div>
   <?php
-    $cronFile = realpath(dirname(__DIR__) . '/public/cron.php') ?: dirname(__DIR__) . '/public/cron.php';
+    $cronFile = realpath(PUBLIC_DIR . '/cron.php') ?: PUBLIC_DIR . '/cron.php';
     $rel = preg_replace('#^/var/www/vhosts/[^/]+/#', '', $cronFile);
     $phpVer = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
     $phpBin = '/opt/plesk/php/' . $phpVer . '/bin/php';

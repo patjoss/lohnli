@@ -12,8 +12,8 @@ function page_head(string $title, string $active = '', bool $nav = true, string 
 <meta name="theme-color" content="#0f766e">
 <title><?= h($title) ?> · <?= h(app_name()) ?></title>
 <?php if ($lu = logo_url()): ?><link rel="icon" href="<?= h($lu) ?>"><link rel="apple-touch-icon" href="<?= h($lu) ?>"><?php endif; ?>
-<link rel="stylesheet" href="assets/style.css?v=<?= filemtime(dirname(__DIR__) . '/public/assets/style.css') ?>">
-<script src="assets/app.js?v=<?= filemtime(dirname(__DIR__) . '/public/assets/app.js') ?>" defer></script>
+<link rel="stylesheet" href="assets/style.css?v=<?= filemtime(PUBLIC_DIR . '/assets/style.css') ?>">
+<script src="assets/app.js?v=<?= filemtime(PUBLIC_DIR . '/assets/app.js') ?>" defer></script>
 <?php if ($u && $nav):   // Empfänger-Vorschläge für «PDF per Mail»
   $pm = ['me' => (string)($u['email'] ?? ''), 'emps' => [], 'list' => [], 'elang' => [], 'langs' => LANGS, 'lang' => lang_ok($u['lang'] ?? 'de')];
   foreach (employees() as $x) if ($x['emp_email']) { $pm['emps'][$x['id']] = $x['emp_email']; $pm['list'][] = [$x['emp_email'], $x['emp_name']]; $pm['elang'][strtolower($x['emp_email'])] = lang_ok($x['emp_lang']); }
